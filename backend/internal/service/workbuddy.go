@@ -46,7 +46,10 @@ func (a *Account) validateWorkBuddy() error {
 	if a.workBuddyBaseURL() == "" {
 		return errors.New("invalid WorkBuddy region")
 	}
-	for _, key := range []string{"api_key", "workbuddy_uid", "workbuddy_enterprise_id"} {
+	if a.workBuddyEnabled("auto_refresh") && strings.TrimSpace(a.GetCredential("refresh_token")) == "" {
+		return errors.New("WorkBuddy automatic refresh requires a refresh token")
+	}
+	for _, key := range []string{"api_key", "refresh_token", "workbuddy_uid", "workbuddy_enterprise_id"} {
 		if strings.ContainsAny(a.GetCredential(key), "\r\n") {
 			return fmt.Errorf("invalid WorkBuddy %s", key)
 		}
@@ -55,25 +58,10 @@ func (a *Account) validateWorkBuddy() error {
 }
 
 func (a *Account) applyWorkBuddyHeaders(req *http.Request, c *gin.Context, body []byte) {
+	a.applyWorkBuddyIdentity(req)
 	h := req.Header
-	h.Set("Accept", "application/json")
 	h.Set("X-Requested-With", "XMLHttpRequest")
 	h.Set("X-Product", "SaaS")
-	h.Set("X-Domain", req.URL.Hostname())
-	product := "WorkBuddy"
-	if a.workBuddyBaseURL() == workBuddyGlobalBase {
-		product = "workbuddy-ai"
-	}
-	h.Set("X-Client-Product", product)
-	if uid := strings.TrimSpace(a.GetCredential("workbuddy_uid")); uid != "" {
-		h.Set("X-User-Id", uid)
-	}
-	if org := strings.TrimSpace(a.GetCredential("workbuddy_enterprise_id")); org != "" {
-		h.Set("X-Enterprise-Id", org)
-		h.Set("X-Tenant-Id", org)
-	}
-	messageID := strings.ReplaceAll(uuid.NewString(), "-", "")
-	h.Set("X-Request-ID", messageID)
 	if req.Method == http.MethodGet {
 		return
 	}
@@ -89,7 +77,27 @@ func (a *Account) applyWorkBuddyHeaders(req *http.Request, c *gin.Context, body 
 	turn := strings.ReplaceAll(uuid.NewString(), "-", "")
 	h.Set("X-Conversation-Request-ID", turn)
 	h.Set("X-Root-Request-ID", turn)
-	h.Set("X-Conversation-Message-ID", messageID)
+	h.Set("X-Conversation-Message-ID", h.Get("X-Request-ID"))
+}
+
+func (a *Account) applyWorkBuddyIdentity(req *http.Request) {
+	h := req.Header
+	h.Set("Accept", "application/json")
+	h.Set("X-Domain", req.URL.Hostname())
+	product := "WorkBuddy"
+	if a.workBuddyBaseURL() == workBuddyGlobalBase {
+		product = "workbuddy-ai"
+	}
+	h.Set("X-Client-Product", product)
+	if uid := strings.TrimSpace(a.GetCredential("workbuddy_uid")); uid != "" {
+		h.Set("X-User-Id", uid)
+	}
+	if org := strings.TrimSpace(a.GetCredential("workbuddy_enterprise_id")); org != "" {
+		h.Set("X-Enterprise-Id", org)
+		h.Set("X-Tenant-Id", org)
+	}
+	messageID := strings.ReplaceAll(uuid.NewString(), "-", "")
+	h.Set("X-Request-ID", messageID)
 }
 
 // 不改变客户端的 stream 语义；非流式由网关收齐 SSE 后再走原有的协议转换。

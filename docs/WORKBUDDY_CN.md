@@ -5,10 +5,26 @@
 ## 配置
 
 1. 从修改后的源码重新构建前后端。若使用 Docker，请在仓库根目录执行 `docker build -t sub2api-workbuddy:local .`，将现有部署的应用镜像换为此本地镜像，保留数据库和 Redis 配置。直接使用原项目的预构建镜像不会包含此适配。无需增加数据库字段。
-2. 在管理后台创建 **WorkBuddy** 分组，再到账号管理添加 **WorkBuddy** 账号。选择国内版或国际版，填写对应区域的 **Access Token**（不带 `Bearer ` 前缀）。可选填用户 UID，企业账号填写对应企业 ID。令牌过期后手动更新；如果账号已被标为异常，更新后重新测试并恢复调度。
+2. 在管理后台创建 **WorkBuddy** 分组，再到账号管理添加 **WorkBuddy** 账号。选择国内版或国际版，填写对应区域的 **Access Token**（不带 `Bearer ` 前缀）。可选填用户 UID，企业账号填写对应企业 ID。可另填匹配的 **Refresh Token** 用于续期；只有 Access Token 时仍需手动更新。如果账号已被标为异常，更新后重新测试并恢复调度。
 3. 将账号绑定至该分组。同步上游模型并选择当前账号可用的模型，或配置模型映射。例如客户端固定请求某个模型名时，将该名称映射到账号实际可用的模型 ID。未配置时，`/v1/models` 提供静态候选，并不代表账号有权限。建议不同区域使用独立分组。
 4. 在账号列表测试一个已开通的模型。若启用了自定义上游域名白名单，在 `security.url_allowlist.upstream_hosts` 中放行所选的 `www.workbuddy.cn` 或 `www.workbuddy.ai`。
 5. 给客户端创建绑定到该组的 **sub2api API Key**。不要把 WorkBuddy 令牌交给下游。若启用计费，在渠道中核对模型单价；上游返回的 Token 用量按 sub2api 现有计费规则处理，不是 WorkBuddy 积分余额。
+
+## 账号维护
+
+先在账号列表的「用量」列点**查询**，核对昵称、UID、积分和套餐。查询不会签到或刷新令牌。个人账号可点**签到**，保存过 Refresh Token 的账号可点**刷新令牌**。操作可能部分成功，错误时可能仍显示上次成功的值，请展开详情确认查询时间。
+
+以下开关均默认关闭，按账号单独开启。自动任务依赖 Redis 和全局 `gateway.cn_providers.balance_check_enabled`。启动后等待一个检查周期，间隔由 `balance_check_interval_minutes` 控制（默认 10 分钟）。只扫描激活且未过期的账号。
+
+- **每日自动签到**：国内版和国际版个人账号按 UTC+8 日期检查。仅当身份匹配、活动开启、明确未签时才领取；已签到或活动不可用时当天不再自动领取。企业账号不签到。能否领取、奖励多少由上游决定。
+- **自动刷新**：首次不知道有效期时会主动轮换，以后在到期前 30 分钟内检查。刷新令牌可能只能用一次，不要让多个账号、服务或客户端共用一组令牌。失败或响应缺少有效期时暂停自动刷新，先核实凭证再手动操作。更换区域须提交新 Access Token；替换 Access Token 时未提供新的 Refresh Token 将移除旧值。
+- **定期查询积分**：个人账号读取积分包汇总，企业账号读取成员用量。确认耗尽后临时停调；恢复正余额或无限额度后，解除由余额检查设置的暂停。查询失败、积分数据缺失不当成零余额。只手动查询不会触发停调。
+
+## 计费与限制
+
+下游费用按 sub2api 原有用量及定价规则处理。非简易模式下，网关在请求 WorkBuddy 前检查映射后的模型是否能解析到价格；缺少 Token 价卡时返回 HTTP 400，请在分组或渠道明确配置模型单价。预检不保证上游一定返回完整的 usage，设置为零的价格也不是缺价。建议先做一次小请求，对照用量日志中的输入、输出 Token 和实际扣费再开放分组。
+
+**上游积分与下游金额分开计算**。当前没有自动换算积分单价、同步官方倍率、逐请求积分流水、逐包到期预警、网页登录、成长任务或 WorkBuddy 专有工具。账号维护和计费路径有模拟测试，未使用真实账号验证上游接口或实际扣款。
 
 ## 验证
 
@@ -23,11 +39,15 @@ curl -N "$SUB2API_URL/v1/chat/completions" \
   -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"你好\"}],\"stream\":true}"
 ```
 
-也可使用 `POST /v1/messages` 和 `POST /v1/responses`。三种入口都通过上游 `POST /v2/chat/completions` 转发，非流式请求由网关合并 SSE。模型同步使用 `GET /v3/config`。工具、图片和推理能力取决于实际模型。此适配不提供网页登录、自动刷新、签到、积分查询或 WorkBuddy 专有工具。
+也可使用 `POST /v1/messages` 和 `POST /v1/responses`。三种入口都通过上游 `POST /v2/chat/completions` 转发，非流式请求由网关合并 SSE。模型同步使用 `GET /v3/config`。工具、图片和推理能力取决于实际模型。
 
 ## 管理 API 字段
 
 平台为 `workbuddy`，类型为 `apikey`。在 `credentials` 中用 `api_key` 保存 Access Token，`account_mode` 取 `cn`（默认）或 `global`，可选 `workbuddy_uid`、`workbuddy_enterprise_id`、`model_mapping`。上游协议固定为 `chat_completions`，域名由区域决定，不使用自定义 `base_url`。
+
+可选 `refresh_token`；三个布尔开关为 `workbuddy_auto_checkin`、`workbuddy_auto_refresh`、`workbuddy_auto_balance`。编辑时省略密钥表示保留，显式传空字符串可删除 Refresh Token（同时关闭自动刷新）。账号列表用 `credentials_status.has_refresh_token` 表示是否已保存。
+
+管理员接口：`POST /api/v1/admin/cn-providers/accounts/:id/workbuddy/:action`，无需请求体。操作为 `usage`（查询）、`checkin`（签到）或 `refresh`（刷新令牌）。返回维护快照并保存到 `extra.workbuddy_usage`，不返回令牌。检查 `profile_error`、`balance_error`、`checkin_error`、`refresh_error` 判断各步骤是否成功。快照时间戳为 Unix 秒。
 
 ## 致谢
 

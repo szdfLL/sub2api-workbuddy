@@ -66,7 +66,28 @@ export async function queryBalance(id: number): Promise<CNProviderBalanceResult>
   return data
 }
 
+export interface WorkBuddySnapshot {
+  uid?: string
+  nickname?: string
+  token_expires_at?: number
+  refreshed_at?: number
+  checkin?: { status: string; day: string; reward?: number; streak?: number; cumulative?: number }
+  credits?: { total: number; remaining: number; used: number; unlimited?: boolean; plan?: string; reset?: string; packages?: number; fetched_at: number }
+  refresh_error?: string
+  checkin_error?: string
+  balance_error?: string
+  profile_error?: string
+}
+
+export type WorkBuddyAction = 'usage' | 'checkin' | 'refresh'
+
+export async function workBuddyAction(id: number, action: WorkBuddyAction): Promise<WorkBuddySnapshot> {
+  const { data } = await apiClient.post<WorkBuddySnapshot>(`/admin/cn-providers/accounts/${id}/workbuddy/${action}`)
+  return data
+}
+
 export default {
+  workBuddyAction,
   queryQuota,
   queryBalance
 }

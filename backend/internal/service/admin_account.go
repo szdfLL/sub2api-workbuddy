@@ -263,7 +263,7 @@ func (s *adminServiceImpl) DuplicateAccount(ctx context.Context, id int64, actor
 			"linked credential shadow accounts cannot be duplicated; duplicate the parent account instead",
 		)
 	}
-	if !canDuplicateAccountType(source.Type) {
+	if !canDuplicateAccountType(source.Type) || (source.Platform == PlatformWorkBuddy && source.GetCredential("refresh_token") != "") {
 		return nil, infraerrors.BadRequest(
 			"ACCOUNT_DUPLICATE_CREDENTIAL_TYPE_UNSUPPORTED",
 			"accounts with rotating or unsupported credential types cannot be duplicated",
@@ -512,6 +512,7 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 	delete(accountExtra, OllamaCloudUsageSnapshotExtraKey)
 	delete(accountExtra, OpenCodeGoUsageAutoRefreshExtraKey)
 	delete(accountExtra, OpenCodeGoUsageSnapshotExtraKey)
+	delete(accountExtra, workBuddySnapshotKey)
 	accountExtra = prepareCodexFingerprintExtraForCreate(input.Platform, input.Type, accountExtra)
 	account := &Account{
 		Name:        input.Name,
@@ -729,6 +730,7 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 		}
 	}
 	previousTierEndpoint := account.GetCredential("base_url")
+	previousCredentials := account.Credentials
 	previousProbeIdentity := upstreamBillingProbeIdentity(account)
 	previousOllamaUsageIdentity := ollamaCloudUsageIdentity(account)
 	previousOpenCodeUsageIdentity := openCodeGoUsageIdentity(account)
@@ -820,6 +822,7 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 		delete(normalizedExtra, OllamaCloudUsageSnapshotExtraKey)
 		delete(normalizedExtra, OpenCodeGoUsageAutoRefreshExtraKey)
 		delete(normalizedExtra, OpenCodeGoUsageSnapshotExtraKey)
+		delete(normalizedExtra, workBuddySnapshotKey)
 		// 目录观察和能力 metadata 只由同步写入。表单里的旧值或注入值不能进入本次更新。
 		delete(normalizedExtra, grokObservedModelsExtraKey)
 		delete(normalizedExtra, UpstreamModelMetadataExtraKey)
@@ -843,6 +846,7 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 			OpenAIAutoResetCreditStateExtraKey,
 			OpenCodeGoUsageAutoRefreshExtraKey,
 			OpenCodeGoUsageSnapshotExtraKey,
+			workBuddySnapshotKey,
 		} {
 			if v, ok := account.Extra[key]; ok {
 				normalizedExtra[key] = v
@@ -1026,6 +1030,28 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 		}
 	}
 
+	if account.Platform == PlatformWorkBuddy {
+		previous := &Account{Credentials: previousCredentials}
+		changedRegion := previous.workBuddyBaseURL() != account.workBuddyBaseURL()
+		if changedRegion && previous.GetCredential("api_key") == account.GetCredential("api_key") {
+			return nil, infraerrors.BadRequest("WORKBUDDY_REGION_TOKEN", "Changing WorkBuddy region requires a new access token")
+		}
+		if changedRegion && previous.GetCredential("refresh_token") != "" && input.Credentials["refresh_token"] == previous.GetCredential("refresh_token") {
+			return nil, infraerrors.BadRequest("WORKBUDDY_REGION_REFRESH", "Cannot reuse a refresh token across WorkBuddy regions")
+		}
+		if changedRegion || previous.GetCredential("api_key") != account.GetCredential("api_key") {
+			// 替换身份时不得把旧账号的刷新令牌带到新账号或另一个区域。
+			if _, supplied := input.Credentials["refresh_token"]; !supplied {
+				delete(account.Credentials, "refresh_token")
+				account.Credentials["workbuddy_auto_refresh"] = false
+			}
+			delete(account.Extra, workBuddySnapshotKey)
+		} else if previous.GetCredential("refresh_token") != account.GetCredential("refresh_token") ||
+			previous.GetCredential("workbuddy_uid") != account.GetCredential("workbuddy_uid") ||
+			previous.GetCredential("workbuddy_enterprise_id") != account.GetCredential("workbuddy_enterprise_id") {
+			delete(account.Extra, workBuddySnapshotKey)
+		}
+	}
 	// B2-③ 保存期无价门禁：ollama_cloud 账号的可出站模型名必须全部可定价。
 	// 放在全部字段/Extra 变更应用完、任何写操作之前，credentials（含
 	// model_mapping）与 extra（含 allowed_models）读到的都是本次请求生效后的状态。
@@ -1121,6 +1147,7 @@ func (s *adminServiceImpl) UpdateAccountExtra(ctx context.Context, id int64, upd
 	delete(updates, OllamaCloudUsageSnapshotExtraKey)
 	delete(updates, OpenCodeGoUsageAutoRefreshExtraKey)
 	delete(updates, OpenCodeGoUsageSnapshotExtraKey)
+	delete(updates, workBuddySnapshotKey)
 	var loadedAccount *Account
 	loadAccount := func() (*Account, error) {
 		if loadedAccount != nil {
@@ -1199,6 +1226,7 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 	delete(input.Extra, OllamaCloudUsageSnapshotExtraKey)
 	delete(input.Extra, OpenCodeGoUsageAutoRefreshExtraKey)
 	delete(input.Extra, OpenCodeGoUsageSnapshotExtraKey)
+	delete(input.Extra, workBuddySnapshotKey)
 
 	if len(input.AccountIDs) == 0 && input.Filters != nil {
 		accountIDs, err := s.resolveBulkUpdateTargetIDs(ctx, input.Filters)
@@ -1271,6 +1299,13 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 	// UpdateAccount 守卫对齐)。覆盖显式 IDs 与 filter 解析出的 IDs(此处 AccountIDs 已解析完成)。
 	if len(input.Credentials) > 0 {
 		for _, acc := range cachedTargets {
+			if acc != nil && acc.Platform == PlatformWorkBuddy {
+				for _, key := range []string{"api_key", "refresh_token", "account_mode", "workbuddy_uid", "workbuddy_enterprise_id", "workbuddy_auto_refresh", "workbuddy_auto_checkin", "workbuddy_auto_balance"} {
+					if _, supplied := input.Credentials[key]; supplied {
+						return nil, infraerrors.BadRequest("WORKBUDDY_BULK", "Edit WorkBuddy credentials and maintenance settings individually")
+					}
+				}
+			}
 			if acc != nil && acc.IsCredentialShadow() {
 				return nil, infraerrors.Newf(http.StatusBadRequest, "SPARK_SHADOW_NO_CREDENTIALS",
 					"spark shadow account %d cannot hold credentials; manage credentials on the parent account", acc.ID)

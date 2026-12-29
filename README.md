@@ -8,7 +8,7 @@
 
 [中文接入指南](docs/WORKBUDDY_CN.md) · [上游基线 920c286](https://github.com/Wei-Shaw/sub2api/commit/920c2868da79c98f035e1a8868cab4f971726c4c)
 
-This unofficial fork adds WorkBuddy to account management, model discovery and the Chat Completions, Messages and Responses endpoints. Build from this repository to use these changes. Upstream releases do not include this fork's changes.
+This unofficial fork adds WorkBuddy to account management, model discovery and the Chat Completions, Messages and Responses endpoints. Optional maintenance includes personal check-in, token renewal and credit monitoring. Downstream pricing is separate from WorkBuddy credits. Build from this repository to use these changes. Upstream releases do not include this fork's changes.
 
 [![Go](https://img.shields.io/badge/Go-1.27.0-00ADD8.svg)](https://golang.org/)
 [![Vue](https://img.shields.io/badge/Vue-3.4+-4FC08D.svg)](https://vuejs.org/)

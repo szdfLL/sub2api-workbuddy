@@ -657,14 +657,18 @@ describe('EditAccountModal', () => {
   it('keeps the WorkBuddy region and allows clearing enterprise identity', async () => {
     const account = buildAccount()
     account.platform = 'workbuddy'
-    account.credentials = { account_mode: 'global', api_key: 'test-token', workbuddy_uid: 'test-user', workbuddy_enterprise_id: 'org' }
+    account.credentials = { account_mode: 'global', workbuddy_auto_refresh: true, workbuddy_uid: 'test-user', workbuddy_enterprise_id: 'org' }
+    account.credentials_status = { has_api_key: true, has_refresh_token: true }
     updateAccountMock.mockReset().mockResolvedValue(account)
     checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
     const wrapper = mountModal(account)
     await wrapper.get('[data-testid="workbuddy-enterprise"]').setValue('')
+    await wrapper.get('[data-testid="workbuddy-auto-checkin"]').setValue(true)
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).not.toHaveProperty('refresh_token')
     expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
       base_url: 'https://www.workbuddy.ai/v2', account_mode: 'global', api_protocol: 'chat_completions',
+      workbuddy_auto_refresh: true, workbuddy_auto_checkin: true,
       workbuddy_uid: 'test-user', workbuddy_enterprise_id: ''
     })
   })

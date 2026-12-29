@@ -262,6 +262,7 @@
           <input
             v-model="editApiKey"
             type="password"
+            :required="workBuddyRegionChanged"
             class="input font-mono"
             autocomplete="new-password"
             data-1p-ignore
@@ -281,6 +282,17 @@
           />
           <p class="input-hint">{{ t('admin.accounts.leaveEmptyToKeep') }}</p>
         </div>
+
+        <WorkBuddyMaintenance
+          v-if="account.platform === 'workbuddy'"
+          :has-token="account.credentials_status?.has_refresh_token && !editApiKey.trim() && !workBuddyRegionChanged"
+          v-model:refresh-token="workBuddyTasks.refreshToken"
+          v-model:remove-token="workBuddyTasks.removeToken"
+          v-model:auto-refresh="workBuddyTasks.autoRefresh"
+          v-model:auto-checkin="workBuddyTasks.autoCheckin"
+          v-model:auto-balance="workBuddyTasks.autoBalance"
+          :enterprise="workBuddyEnterprise"
+        />
 
         <!-- Model Restriction Section (不适用于 Antigravity) -->
         <div
@@ -3669,6 +3681,8 @@ import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
 import GrokBaseUrlPresets from '@/components/account/GrokBaseUrlPresets.vue'
 import CnBaseUrlPresets from '@/components/account/CnBaseUrlPresets.vue'
 import WorkBuddyFields from '@/components/account/WorkBuddyFields.vue'
+import WorkBuddyMaintenance from './WorkBuddyMaintenance.vue'
+import { workBuddySettings, workBuddyMaintenanceCredentials } from './workBuddyMaintenance'
 import {
   applyExplicitCacheUpstreamCredentials,
   isOfficialGeminiBaseUrl,
@@ -3951,6 +3965,9 @@ function currentOpenCodeOrCNMode(): string {
 const editZhipuOrganization = ref('')
 const editZhipuProject = ref('')
 const workBuddyUID = ref('')
+const workBuddyTasks = ref(workBuddySettings())
+const workBuddyRegionChanged = computed(() => props.account?.platform === 'workbuddy' &&
+  editAccountMode.value !== (props.account.credentials?.account_mode || 'cn'))
 const workBuddyEnterprise = ref('')
 const editAdaptiveBaseUrls = ref<Record<CnNativeApiProtocol, string>>({
   chat_completions: '',
@@ -4016,6 +4033,10 @@ watch(editApiProtocol, (protocol, previousProtocol) => {
 })
 watch(editAccountMode, (mode, previousMode) => {
   if (!isCNApiKeyAccount.value || syncingForm.value) return
+  if (props.account?.platform === 'workbuddy') {
+    editApiKey.value = ''
+    workBuddyTasks.value = workBuddySettings(workBuddyRegionChanged.value ? undefined : props.account.credentials)
+  }
   if (props.account?.platform === 'opencode_go') return
   // 供应商没有的接入模式（如 deepseek 无 coding 套餐）防御性回退默认模式（UI 已隐藏该选项）。
   const effectiveMode = resolveProviderAccountMode(props.account!.platform, mode)
@@ -5287,6 +5308,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
       }
       const storedProtocol = newAccount.platform === 'workbuddy' ? 'chat_completions' : credentials.api_protocol
       if (newAccount.platform === 'workbuddy') {
+        workBuddyTasks.value = workBuddySettings(credentials)
         workBuddyUID.value = String(credentials.workbuddy_uid ?? '')
         workBuddyEnterprise.value = String(credentials.workbuddy_enterprise_id ?? '')
       }
@@ -6164,6 +6186,7 @@ const handleSubmit = async () => {
           newCredentials.base_url = defaultCNBaseUrl('workbuddy', editAccountMode.value)
           newCredentials.workbuddy_uid = workBuddyUID.value.trim()
           newCredentials.workbuddy_enterprise_id = workBuddyEnterprise.value.trim()
+          Object.assign(newCredentials, workBuddyMaintenanceCredentials(workBuddyTasks.value, workBuddyEnterprise.value))
         }
         if (props.account.platform === 'ollama_cloud') {
           if (ollamaMonthlyCreditUsd !== null) newCredentials.monthly_credit_usd = ollamaMonthlyCreditUsd

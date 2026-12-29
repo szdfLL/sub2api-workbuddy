@@ -548,6 +548,10 @@ func (r *accountRepository) updateLockedAccount(
 		SetSchedulable(schedulable).
 		SetAutoPauseOnExpired(account.AutoPauseOnExpired)
 
+	// WorkBuddy 的单次刷新令牌可能在编辑读取后已轮换，禁止旧对象整行覆盖新令牌。
+	if account.Platform == service.PlatformWorkBuddy && !account.UpdatedAt.IsZero() {
+		builder.Where(dbaccount.UpdatedAtEQ(account.UpdatedAt))
+	}
 	if settings.SetName {
 		builder.SetName(account.Name)
 	}

@@ -1715,6 +1715,15 @@
           />
           <p v-if="apiKeyHint" class="input-hint">{{ apiKeyHint }}</p>
         </div>
+        <WorkBuddyMaintenance
+          v-if="form.platform === 'workbuddy'"
+          v-model:refresh-token="workBuddyTasks.refreshToken"
+          v-model:remove-token="workBuddyTasks.removeToken"
+          v-model:auto-refresh="workBuddyTasks.autoRefresh"
+          v-model:auto-checkin="workBuddyTasks.autoCheckin"
+          v-model:auto-balance="workBuddyTasks.autoBalance"
+          :enterprise="workBuddyEnterprise"
+        />
 
         <!-- WorkBuddy 只直连官方端点，不支持中转站倍率探测。 -->
         <div
@@ -4473,6 +4482,8 @@ import Toggle from '@/components/common/Toggle.vue'
 import GrokBaseUrlPresets from '@/components/account/GrokBaseUrlPresets.vue'
 import CnBaseUrlPresets from '@/components/account/CnBaseUrlPresets.vue'
 import WorkBuddyFields from '@/components/account/WorkBuddyFields.vue'
+import WorkBuddyMaintenance from './WorkBuddyMaintenance.vue'
+import { workBuddySettings, workBuddyMaintenanceCredentials } from './workBuddyMaintenance'
 import { applyExplicitCacheUpstreamCredentials, isOfficialGeminiBaseUrl } from '@/utils/geminiExplicitCache'
 import OpenCodeGoProtocolRulesEditor from '@/components/account/OpenCodeGoProtocolRulesEditor.vue'
 import HeaderOverrideEditor from '@/components/account/HeaderOverrideEditor.vue'
@@ -4747,6 +4758,7 @@ const openCodeGoProtocolRules = ref<OpenCodeGoProtocolRule[]>(
 const zhipuOrganization = ref('')
 const zhipuProject = ref('')
 const workBuddyUID = ref('')
+const workBuddyTasks = ref(workBuddySettings())
 const workBuddyEnterprise = ref('')
 const workBuddyCredentials = computed(() => ({
   account_mode: accountMode.value,
@@ -4949,6 +4961,10 @@ watch(openCodeAccountMode, (mode, previousMode) => {
 })
 watch(accountMode, (mode, previousMode) => {
   if (!isMultiProtocolPlatform.value || isOpenCodeGoPlatform.value) return
+  if (form.platform === 'workbuddy') {
+    apiKeyValue.value = ''
+    workBuddyTasks.value = workBuddySettings()
+  }
   if (routesByModel.value) {
     const previousRules = JSON.stringify(defaultProviderProtocolRules(form.platform, previousMode))
     if (JSON.stringify(openCodeGoProtocolRules.value) === previousRules) {
@@ -5571,6 +5587,7 @@ watch(
       apiKeyValue.value = ''
       workBuddyUID.value = ''
       workBuddyEnterprise.value = ''
+      workBuddyTasks.value = workBuddySettings()
       upstreamGroupSyncEnabled.value = false
     }
     // Reset base URL based on platform
@@ -6064,6 +6081,7 @@ const submitCreateAccount = async (payload: CreateAccountRequest) => {
 
 // Methods
 const resetForm = () => {
+  workBuddyTasks.value = workBuddySettings()
   step.value = 1
   form.name = ''
   form.notes = ''
@@ -6631,7 +6649,9 @@ const handleSubmit = async () => {
   // 通用路径（直接 doCreateAccount），不经过 createAccountAndFinish。
   if (isMultiProtocolApiKeyPlatform(form.platform)) {
     credentials.account_mode = currentOpenCodeOrCNMode()
-    if (form.platform === 'workbuddy') Object.assign(credentials, workBuddyCredentials.value)
+    if (form.platform === 'workbuddy') {
+      Object.assign(credentials, workBuddyCredentials.value, workBuddyMaintenanceCredentials(workBuddyTasks.value, workBuddyEnterprise.value))
+    }
     if (form.platform === 'ollama_cloud' && ollamaAccountMode.value === 'ollama_credits') {
       // Ollama Cloud credits 模式需同时录入月度信用额度（USD）作为分母。
       const monthlyCreditUsd = parseOllamaMonthlyCreditUsd(ollamaMonthlyCreditUsdInput.value)

@@ -71,11 +71,12 @@ type CNProviderQuotaProbeResult struct {
 // CNProviderQuotaService 探测 Kimi / Zhipu / MiniMax Coding Plan、OpenCode Go、
 // Command Code 与 Cline（ClinePass）的滚动窗口用量。
 type CNProviderQuotaService struct {
-	accountRepo  AccountRepository
-	proxyRepo    ProxyRepository
-	httpUpstream HTTPUpstream
-	cfg          *config.Config
-	flight       singleflight.Group
+	workBuddyLocks GeminiTokenCache
+	accountRepo    AccountRepository
+	proxyRepo      ProxyRepository
+	httpUpstream   HTTPUpstream
+	cfg            *config.Config
+	flight         singleflight.Group
 }
 
 // NewCNProviderQuotaService 构造 Coding Plan 额度探测服务。

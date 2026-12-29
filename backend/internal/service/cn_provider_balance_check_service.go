@@ -33,6 +33,7 @@ type CNProviderBalanceCheckService struct {
 	accountRepo    AccountRepository
 	balanceService *CNProviderBalanceService
 	quotaService   cnQuotaProber
+	workBuddy      *CNProviderQuotaService
 	cfg            *config.Config
 	interval       time.Duration
 	stopCh         chan struct{}
@@ -53,6 +54,7 @@ func NewCNProviderBalanceCheckService(
 		accountRepo:    accountRepo,
 		balanceService: balanceService,
 		quotaService:   quotaService,
+		workBuddy:      quotaService,
 		cfg:            cfg,
 		interval:       interval,
 		stopCh:         make(chan struct{}),
@@ -246,6 +248,7 @@ func (s *CNProviderBalanceCheckService) collectAccountProbeTargets() []accountPr
 	}{
 		{PlatformCommandCode, (*Account).commandCodeUsageSupported, s.checkCommandCode},
 		{PlatformCline, (*Account).clineAccountAPISupported, s.checkCline},
+		{PlatformWorkBuddy, (*Account).workBuddyDue, s.checkWorkBuddy},
 	} {
 		accounts, err := s.accountRepo.ListByPlatform(context.Background(), p.platform)
 		if err != nil {

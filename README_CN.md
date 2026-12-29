@@ -8,7 +8,7 @@
 
 基于 [920c286](https://github.com/Wei-Shaw/sub2api/commit/920c2868da79c98f035e1a8868cab4f971726c4c)，新增 WorkBuddy 国内版与国际版的账号管理、模型同步和反向代理，支持 Chat Completions、Messages、Responses。请使用本仓库源码构建，原版镜像不包含这些改动。
 
-**[WorkBuddy 配置与使用指南](docs/WORKBUDDY_CN.md)**
+支持个人账号自动签到、可选令牌续期、积分查询与耗尽停调。下游按 sub2api 定价计费，不等同于上游积分。**[WorkBuddy 配置与使用指南](docs/WORKBUDDY_CN.md)**
 
 [![Go](https://img.shields.io/badge/Go-1.27.0-00ADD8.svg)](https://golang.org/)
 [![Vue](https://img.shields.io/badge/Vue-3.4+-4FC08D.svg)](https://vuejs.org/)

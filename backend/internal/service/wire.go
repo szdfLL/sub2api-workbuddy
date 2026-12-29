@@ -310,8 +310,11 @@ func ProvideCNProviderQuotaService(
 	proxyRepo ProxyRepository,
 	httpUpstream HTTPUpstream,
 	cfg *config.Config,
+	tokenCache GeminiTokenCache,
 ) *CNProviderQuotaService {
-	return NewCNProviderQuotaService(accountRepo, proxyRepo, httpUpstream, cfg)
+	svc := NewCNProviderQuotaService(accountRepo, proxyRepo, httpUpstream, cfg)
+	svc.workBuddyLocks = tokenCache
+	return svc
 }
 
 // ProvideCNProviderBalanceService 构造国产供应商余额探测服务。

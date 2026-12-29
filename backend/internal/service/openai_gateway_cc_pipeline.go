@@ -12,10 +12,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 	"go.uber.org/zap"
 )
 
@@ -239,10 +241,25 @@ func (s *OpenAIGatewayService) sendCCUpstreamRequest(
 		return nil, err
 	}
 	if account.Platform == PlatformWorkBuddy {
+		// 简易模式不扣余额。计费模式先检查实际出站模型，避免缺价请求在异步记账阶段才发现。
+		if s.resolver != nil && (s.cfg == nil || s.cfg.RunMode != config.RunModeSimple) {
+			model := strings.TrimSpace(gjson.GetBytes(body, "model").String())
+			group := ollamaCloudBillingGroupFromContext(ctx)
+			var groupID *int64
+			if group != nil {
+				groupID = &group.ID
+			}
+			pricing := s.resolver.Resolve(ctx, PricingInput{Model: model, GroupID: groupID, Group: group})
+			if pricing == nil || (pricing.Mode == BillingModeToken && s.resolver.GetIntervalPricing(pricing, 1) == nil) {
+				err := fmt.Errorf("WorkBuddy model %q has no pricing configured; configure model, group or channel pricing", model)
+				writeServiceLocalInvalidRequestResponse(c, err.Error())
+				return nil, err
+			}
+		}
 		var err error
 		body, err = workBuddyChatBody(body)
 		if err != nil {
-			writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+			writeServiceLocalInvalidRequestResponse(c, err.Error())
 			return nil, err
 		}
 	}

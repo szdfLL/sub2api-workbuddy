@@ -884,7 +884,12 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     await wrapper.get('form#create-account-form input[type="text"]').setValue('wb')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-token')
     await wrapper.get('[data-testid="workbuddy-uid"]').setValue('test-user')
+    await wrapper.get('[data-testid="workbuddy-refresh-token"]').setValue('test-rt')
+    await wrapper.get('[data-testid="workbuddy-auto-refresh"]').setValue(true)
+    await wrapper.get('[data-testid="workbuddy-auto-balance"]').setValue(true)
+    await wrapper.get('[data-testid="workbuddy-auto-checkin"]').setValue(true)
     await wrapper.get('[data-testid="workbuddy-enterprise"]').setValue('test-tenant')
+    expect(wrapper.find('[data-testid="workbuddy-auto-checkin"]').exists()).toBe(false)
     await wrapper.get('form#create-account-form').trigger('submit.prevent')
     await flushPromises()
     expect(createAccountMock.mock.calls[0]?.[0]).toMatchObject({
@@ -892,6 +897,8 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
       credentials: {
         account_mode: 'global', api_protocol: 'chat_completions',
         base_url: 'https://www.workbuddy.ai/v2', api_key: 'test-token',
+        refresh_token: 'test-rt', workbuddy_auto_refresh: true,
+        workbuddy_auto_balance: true, workbuddy_auto_checkin: false,
         workbuddy_uid: 'test-user', workbuddy_enterprise_id: 'test-tenant'
       }
     })

@@ -49,6 +49,21 @@ func (h *CNProviderHandler) QueryQuota(c *gin.Context) {
 	response.Success(c, result)
 }
 
+// WorkBuddy 的写操作只允许管理员显式 POST，不通过查询余额触发签到或轮换。
+func (h *CNProviderHandler) WorkBuddy(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 || h.quotaService == nil {
+		response.BadRequest(c, "Invalid WorkBuddy account")
+		return
+	}
+	result, err := h.quotaService.WorkBuddyAction(c.Request.Context(), id, c.Param("action"))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, result)
+}
+
 // QueryBalance 查询 payg 账号余额。
 func (h *CNProviderHandler) QueryBalance(c *gin.Context) {
 	accountID, err := strconv.ParseInt(c.Param("id"), 10, 64)
