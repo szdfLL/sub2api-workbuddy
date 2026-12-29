@@ -654,6 +654,21 @@ describe('EditAccountModal', () => {
     })
   })
 
+  it('keeps the WorkBuddy region and allows clearing enterprise identity', async () => {
+    const account = buildAccount()
+    account.platform = 'workbuddy'
+    account.credentials = { account_mode: 'global', api_key: 'test-token', workbuddy_uid: 'test-user', workbuddy_enterprise_id: 'org' }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(account)
+    await wrapper.get('[data-testid="workbuddy-enterprise"]').setValue('')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
+      base_url: 'https://www.workbuddy.ai/v2', account_mode: 'global', api_protocol: 'chat_completions',
+      workbuddy_uid: 'test-user', workbuddy_enterprise_id: ''
+    })
+  })
+
   describe('providers using the generic form', () => {
     beforeEach(() => {
       setPlatformCatalog({

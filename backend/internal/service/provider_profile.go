@@ -91,6 +91,15 @@ func (p *ProviderProfile) SupportsProtocol(mode, protocol string) bool {
 // 上游协议分流方式、Responses 路径约定与 IsMultiProtocolAPIKeyProvider 归属。
 // 默认端点需与前端 credentialsBuilder.ts 的预设保持一致。
 var providerProfiles = map[string]*ProviderProfile{
+	PlatformWorkBuddy: {
+		Platform:         PlatformWorkBuddy,
+		DefaultMode:      "cn",
+		DefaultTestModel: workBuddyTestModel,
+		Modes: map[string]ProviderEndpoints{
+			"cn":     {BaseURLs: map[string]string{APIProtocolChatCompletions: workBuddyCNBase}},
+			"global": {BaseURLs: map[string]string{APIProtocolChatCompletions: workBuddyGlobalBase}},
+		},
+	},
 	PlatformKimi: {
 		Platform:    PlatformKimi,
 		DefaultMode: AccountModePayG,

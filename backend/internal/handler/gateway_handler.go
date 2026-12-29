@@ -1525,7 +1525,7 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 	}
 
 	// Use the same platform catalogs as allowlisted and Codex discovery.
-	if platform == service.PlatformOpenCodeGo || platform == service.PlatformOllamaCloud {
+	if platform == service.PlatformOpenCodeGo || platform == service.PlatformOllamaCloud || platform == service.PlatformWorkBuddy {
 		writeModelsList(c, platform, filter.FilterIDs(defaultModelIDsForPlatform(platform)))
 		return
 	}
@@ -1839,6 +1839,8 @@ func defaultModelIDsForPlatform(platform string) []string {
 		return []string{"jev-latest"}
 	case service.PlatformOllamaCloud:
 		return service.DefaultOllamaCloudModelIDs()
+	case service.PlatformWorkBuddy:
+		return service.DefaultWorkBuddyModelIDs()
 	case service.PlatformComposite:
 		ids := make([]string, 0)
 		seen := make(map[string]struct{})

@@ -2,7 +2,13 @@
 
 <img src="assets/logo.svg" alt="Sub2API Logo" width="128" />
 
-# Sub2API
+# Sub2API · WorkBuddy
+
+**本项目是基于 [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api) 的非官方二次开发，并非上游官方版本。**
+
+基于 [920c286](https://github.com/Wei-Shaw/sub2api/commit/920c2868da79c98f035e1a8868cab4f971726c4c)，新增 WorkBuddy 国内版与国际版的账号管理、模型同步和反向代理，支持 Chat Completions、Messages、Responses。请使用本仓库源码构建，原版镜像不包含这些改动。
+
+**[WorkBuddy 配置与使用指南](docs/WORKBUDDY_CN.md)**
 
 [![Go](https://img.shields.io/badge/Go-1.27.0-00ADD8.svg)](https://golang.org/)
 [![Vue](https://img.shields.io/badge/Vue-3.4+-4FC08D.svg)](https://vuejs.org/)
@@ -211,6 +217,7 @@ Sub2API 是一个 AI API 网关平台，用于分发和管理 AI 产品订阅的
 ## 核心功能
 
 - **多账号管理** - 支持多种上游账号类型（OAuth、API Key）
+- **[WorkBuddy 接入](docs/WORKBUDDY_CN.md)** - 国内版和国际版直连，支持 Chat Completions、Messages 和 Responses。协议参考 [workbuddy2api-panel](https://github.com/yreidev/workbuddy2api-panel)。
 - **API Key 分发** - 为用户生成和管理 API Key
 - **精确计费** - Token 级别的用量追踪和成本计算
 - **智能调度** - 智能账号选择，支持粘性会话

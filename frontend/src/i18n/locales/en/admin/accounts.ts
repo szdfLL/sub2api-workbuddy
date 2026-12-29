@@ -655,6 +655,13 @@ export default {
       baseUrl: 'Base URL',
       baseUrlHint: 'Leave default for official Anthropic API',
       apiKeyRequired: 'API Key *',
+      workbuddy: {
+        cn: 'China · workbuddy.cn',
+        global: 'Global · workbuddy.ai',
+        uid: 'User UID (optional)',
+        enterprise: 'Enterprise ID (leave blank for personal accounts)',
+        hint: 'Enter your own access token for the selected region without the Bearer prefix. Renew it manually when it expires. Sync the model list or configure model mappings.'
+      },
       apiKeyPlaceholder: 'sk-ant-api03-...',
       apiKeyHint: 'Your Claude Console API Key',
       upstreamRequestIdHeader: 'Upstream ID',

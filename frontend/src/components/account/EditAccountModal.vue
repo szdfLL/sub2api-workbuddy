@@ -15,7 +15,7 @@
         <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
           <label class="input-label mb-0">{{ t('common.name') }}</label>
           <UpstreamGroupSyncButton
-            v-if="account.type === 'apikey' || (account.platform === 'antigravity' && account.type === 'upstream')"
+            v-if="(account.type === 'apikey' && account.platform !== 'workbuddy') || (account.platform === 'antigravity' && account.type === 'upstream')"
             v-model:name="form.name"
             v-model:notes="form.notes"
             :source="upstreamGroupSource"
@@ -42,7 +42,12 @@
 
       <!-- API Key fields (only for apikey type) -->
       <div v-if="account.type === 'apikey'" class="space-y-4">
-        <div v-if="!isCNApiKeyAccount || editApiProtocol !== 'adaptive'">
+        <WorkBuddyFields
+          v-if="account.platform === 'workbuddy'"
+          v-model:uid="workBuddyUID"
+          v-model:enterprise="workBuddyEnterprise"
+        />
+        <div v-else-if="!isCNApiKeyAccount || editApiProtocol !== 'adaptive'">
           <label class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
           <input
             v-model="editBaseUrl"
@@ -197,7 +202,7 @@
           <p class="input-hint">{{ t(`admin.accounts.cnProviders.accountMode.${editAccountMode}Desc`) }}</p>
         </div>
         <!-- API Protocol Selection (CN providers / OpenCode) -->
-        <div v-if="isCNApiKeyAccount">
+        <div v-if="isCNApiKeyAccount && account.platform !== 'workbuddy'">
           <label class="input-label">{{ t('admin.accounts.cnProviders.apiProtocol.title') }}</label>
           <div class="mt-2 flex flex-wrap gap-2">
             <button
@@ -253,7 +258,7 @@
           <p class="input-hint mt-2">{{ t('admin.accounts.cnProviders.zhipuTeam.hint') }}</p>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.accounts.apiKey') }}</label>
+          <label class="input-label">{{ account.platform === 'workbuddy' ? 'WorkBuddy Access Token' : t('admin.accounts.apiKey') }}</label>
           <input
             v-model="editApiKey"
             type="password"
@@ -263,7 +268,7 @@
             data-lpignore="true"
             data-bwignore="true"
             :placeholder="
-              account.platform === 'openai'
+              account.platform === 'workbuddy' ? 'Access Token' : account.platform === 'openai'
                 ? 'sk-proj-...'
                 : account.platform === 'gemini'
                   ? 'AQ.Ab...'
@@ -2353,7 +2358,7 @@
       </div>
 
       <div
-        v-if="account?.type === 'apikey'"
+        v-if="account?.type === 'apikey' && account.platform !== 'workbuddy'"
         class="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 dark:border-dark-600"
       >
         <div>
@@ -3663,6 +3668,7 @@ import GrokModelDiagnosticsPanel from '@/components/account/GrokModelDiagnostics
 import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
 import GrokBaseUrlPresets from '@/components/account/GrokBaseUrlPresets.vue'
 import CnBaseUrlPresets from '@/components/account/CnBaseUrlPresets.vue'
+import WorkBuddyFields from '@/components/account/WorkBuddyFields.vue'
 import {
   applyExplicitCacheUpstreamCredentials,
   isOfficialGeminiBaseUrl,
@@ -3944,6 +3950,8 @@ function currentOpenCodeOrCNMode(): string {
 // 智谱团队版 Coding Plan：组织/项目 ID，写入 credentials 供额度探测切换团队端点
 const editZhipuOrganization = ref('')
 const editZhipuProject = ref('')
+const workBuddyUID = ref('')
+const workBuddyEnterprise = ref('')
 const editAdaptiveBaseUrls = ref<Record<CnNativeApiProtocol, string>>({
   chat_completions: '',
   anthropic: '',
@@ -5277,7 +5285,11 @@ const syncFormFromAccount = (newAccount: Account | null) => {
         const storedCredit = Number(credentials.monthly_credit_usd)
         editOllamaMonthlyCreditUsd.value = Number.isFinite(storedCredit) && storedCredit > 0 ? String(storedCredit) : '60'
       }
-      const storedProtocol = credentials.api_protocol
+      const storedProtocol = newAccount.platform === 'workbuddy' ? 'chat_completions' : credentials.api_protocol
+      if (newAccount.platform === 'workbuddy') {
+        workBuddyUID.value = String(credentials.workbuddy_uid ?? '')
+        workBuddyEnterprise.value = String(credentials.workbuddy_enterprise_id ?? '')
+      }
       editApiProtocol.value =
         storedProtocol === 'adaptive' ||
         storedProtocol === 'chat_completions' ||
@@ -6148,6 +6160,11 @@ const handleSubmit = async () => {
       // 国产供应商：模式与协议写入凭据（决定额度/余额探测与转发端点/格式）。
       if (isCNApiKeyAccount.value) {
         newCredentials.account_mode = currentOpenCodeOrCNMode()
+        if (props.account.platform === 'workbuddy') {
+          newCredentials.base_url = defaultCNBaseUrl('workbuddy', editAccountMode.value)
+          newCredentials.workbuddy_uid = workBuddyUID.value.trim()
+          newCredentials.workbuddy_enterprise_id = workBuddyEnterprise.value.trim()
+        }
         if (props.account.platform === 'ollama_cloud') {
           if (ollamaMonthlyCreditUsd !== null) newCredentials.monthly_credit_usd = ollamaMonthlyCreditUsd
           else delete newCredentials.monthly_credit_usd

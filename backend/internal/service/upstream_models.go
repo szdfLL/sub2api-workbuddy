@@ -837,6 +837,12 @@ func (s *AccountTestService) fetchUpstreamModelListRequest(ctx context.Context, 
 		return nil, nil, req, err
 	}
 
+	if account.Platform == PlatformWorkBuddy {
+		body, err = workBuddyModelCatalog(body)
+		if err != nil {
+			return nil, nil, req, newUpstreamModelSyncUpstreamError("Invalid WorkBuddy model catalog", err)
+		}
+	}
 	extractModels := extractUpstreamModelIDs
 	if account.IsGrok() {
 		extractModels = extractGrokUpstreamModelIDs
@@ -1247,12 +1253,19 @@ func buildOpenAIAPIKeyModelsRequest(ctx context.Context, account *Account, valid
 		return nil, newUpstreamModelSyncConfigError("Invalid OpenAI base URL", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, buildOpenAIModelsURL(normalizedBaseURL), nil)
+	modelsURL := buildOpenAIModelsURL(normalizedBaseURL)
+	if account.Platform == PlatformWorkBuddy {
+		modelsURL = strings.TrimSuffix(normalizedBaseURL, "/v2") + "/v3/config"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, modelsURL, nil)
 	if err != nil {
 		return nil, newUpstreamModelSyncConfigError("Invalid OpenAI model list URL", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+apiKey)
+	if account.Platform == PlatformWorkBuddy {
+		account.applyWorkBuddyHeaders(req, nil, nil)
+	}
 	// 账号级请求头覆写：模型列表探测与真实转发保持一致的最终头
 	account.ApplyHeaderOverrides(withoutHeaderOverrideRequestScope(req.Context()), req.Header)
 	return req, nil

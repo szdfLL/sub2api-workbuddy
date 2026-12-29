@@ -1085,6 +1085,8 @@ func TestLoadDefaultSecurityToggles(t *testing.T) {
 		"api.minimax.cn",
 		"ollama.com",
 		"www.ollama.com",
+		"www.workbuddy.cn",
+		"www.workbuddy.ai",
 	}
 	hostSet := make(map[string]struct{}, len(cfg.Security.URLAllowlist.UpstreamHosts))
 	for _, h := range cfg.Security.URLAllowlist.UpstreamHosts {

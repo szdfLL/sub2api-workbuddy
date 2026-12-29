@@ -3037,6 +3037,21 @@ func (h *AccountHandler) respondAvailableModels(c *gin.Context, account *service
 		return
 	}
 
+	if account.Platform == service.PlatformWorkBuddy && len(account.GetModelMapping()) == 0 {
+		ids := service.DefaultWorkBuddyModelIDs()
+		if h.accountTestService != nil {
+			if live, err := h.accountTestService.FetchUpstreamSupportedModels(c.Request.Context(), account); err == nil && len(live) > 0 {
+				ids = live
+			}
+		}
+		models := make([]claude.Model, 0, len(ids))
+		for _, id := range ids {
+			models = append(models, claude.Model{ID: id, Type: "model", DisplayName: id})
+		}
+		response.Success(c, models)
+		return
+	}
+
 	if account.IsOllamaCloud() && len(account.GetModelMapping()) == 0 {
 		allowed := account.GetOllamaCloudOutboundModels()
 		if len(allowed) == 0 {
@@ -3186,11 +3201,14 @@ func (h *AccountHandler) SyncUpstreamModels(c *gin.Context) {
 // POST /api/v1/admin/accounts/models/sync-upstream-preview
 func (h *AccountHandler) SyncUpstreamModelsPreview(c *gin.Context) {
 	var req struct {
-		Platform     string            `json:"platform" binding:"required"`
-		Type         string            `json:"type" binding:"required"`
-		BaseURL      string            `json:"base_url"`
-		APIKey       string            `json:"api_key" binding:"required"`
-		ModelMapping map[string]string `json:"model_mapping"`
+		AccountMode           string            `json:"account_mode"`
+		WorkBuddyUID          string            `json:"workbuddy_uid"`
+		WorkBuddyEnterpriseID string            `json:"workbuddy_enterprise_id"`
+		Platform              string            `json:"platform" binding:"required"`
+		Type                  string            `json:"type" binding:"required"`
+		BaseURL               string            `json:"base_url"`
+		APIKey                string            `json:"api_key" binding:"required"`
+		ModelMapping          map[string]string `json:"model_mapping"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
@@ -3209,6 +3227,11 @@ func (h *AccountHandler) SyncUpstreamModelsPreview(c *gin.Context) {
 			"base_url":      req.BaseURL,
 			"model_mapping": modelMapping,
 		},
+	}
+	if req.Platform == service.PlatformWorkBuddy {
+		tempAccount.Credentials["account_mode"] = req.AccountMode
+		tempAccount.Credentials["workbuddy_uid"] = req.WorkBuddyUID
+		tempAccount.Credentials["workbuddy_enterprise_id"] = req.WorkBuddyEnterpriseID
 	}
 
 	if h.accountTestService == nil {

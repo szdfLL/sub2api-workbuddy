@@ -1669,6 +1669,10 @@ func (a *Account) GetOpenAIBaseURL() string {
 	if !a.IsOpenAI() && !a.IsMultiProtocolAPIKey() {
 		return ""
 	}
+	// WorkBuddy 使用登录令牌，只允许发送到所选区域的官方端点。
+	if a.Platform == PlatformWorkBuddy {
+		return a.workBuddyBaseURL()
+	}
 	if a.IsMultiProtocolAPIKey() && a.IsAdaptiveAPIProtocol() {
 		if baseURLs, ok := a.Credentials["api_base_urls"].(map[string]any); ok {
 			if baseURL, ok := baseURLs[APIProtocolChatCompletions].(string); ok && strings.TrimSpace(baseURL) != "" {
@@ -1717,7 +1721,7 @@ func (a *Account) IsCodingPlan() bool {
 // （按入站协议选择供应商原生端点）。responses 协议仅 deepseek / kimi / minimax 支持
 // （官方原生 Responses 端点，适配 Codex）；zhipu 无此端点。
 func (a *Account) GetAPIProtocol() string {
-	if a == nil || !a.IsMultiProtocolAPIKey() {
+	if a == nil || !a.IsMultiProtocolAPIKey() || a.Platform == PlatformWorkBuddy {
 		return APIProtocolChatCompletions
 	}
 	switch strings.TrimSpace(a.GetCredential("api_protocol")) {

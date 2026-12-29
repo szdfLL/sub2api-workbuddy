@@ -238,6 +238,14 @@ func (s *OpenAIGatewayService) sendCCUpstreamRequest(
 	if err := s.enforceOllamaCloudRequestPricingPreflight(ctx, c, account, body); err != nil {
 		return nil, err
 	}
+	if account.Platform == PlatformWorkBuddy {
+		var err error
+		body, err = workBuddyChatBody(body)
+		if err != nil {
+			writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+			return nil, err
+		}
+	}
 	upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
 	upstreamReq, err := http.NewRequestWithContext(upstreamCtx, http.MethodPost, targetURL, bytes.NewReader(body))
 	releaseUpstreamCtx()
@@ -280,6 +288,9 @@ func (s *OpenAIGatewayService) sendCCUpstreamRequest(
 	// UA 会命中其前置 Cloudflare bot 拦截（CF 1010/403），并被计入账号 403 strike。
 	applyOpenCodeUpstreamUserAgent(account, targetURL, upstreamReq.Header)
 	applyOpenAIChatSessionIDHeader(c, account, upstreamReq.Header, body)
+	if account.Platform == PlatformWorkBuddy {
+		account.applyWorkBuddyHeaders(upstreamReq, c, body)
+	}
 
 	// 账号级请求头覆写：放在所有内置默认头（含 Grok CLI 身份头）之后应用，
 	// 使配置值获得除共享传输层强制头之外的最高优先级。
@@ -293,6 +304,9 @@ func (s *OpenAIGatewayService) sendCCUpstreamRequest(
 	resp, err := s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 	if err != nil {
 		return nil, s.handleOpenAIUpstreamTransportError(ctx, c, account, err, false)
+	}
+	if account.Platform == PlatformWorkBuddy && !stream && resp.StatusCode == http.StatusOK {
+		s.bufferWorkBuddyStream(c, account, resp)
 	}
 	return resp, nil
 }
@@ -329,6 +343,7 @@ func (s *OpenAIGatewayService) scanCCStream(
 	emit func(*apicompat.ChatCompletionsChunk),
 ) ccStreamScanState {
 	var st ccStreamScanState
+	var frameErr error
 
 	scanner := s.newUpstreamSSEScanner(resp.Body)
 	// handleLine 处理一行上游 SSE；返回 true 表示读到 [DONE] 哨兵，停止读取。
@@ -346,6 +361,10 @@ func (s *OpenAIGatewayService) scanCCStream(
 		}
 		if payload == "[DONE]" {
 			st.SawDone = true
+			return true
+		}
+		if account != nil && account.Platform == PlatformWorkBuddy && workBuddyStreamError(payload) {
+			frameErr = errors.New("WorkBuddy returned an invalid stream or error event")
 			return true
 		}
 		// 观察上游 CC chunk 回显的 model / service_tier（计费以回显为准）。
@@ -403,6 +422,9 @@ func (s *OpenAIGatewayService) scanCCStream(
 		}
 	}
 
+	if frameErr != nil {
+		st.Err = frameErr
+	}
 	if errors.Is(st.Err, errAnthropicNativeStreamIdle) {
 		// 关闭上游连接，解除泵 goroutine 阻塞的读并归还连接池位。
 		_ = resp.Body.Close()

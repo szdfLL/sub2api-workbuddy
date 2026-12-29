@@ -2250,6 +2250,13 @@ func (s *AccountTestService) testOpenAIChatCompletionsConnection(
 
 	payload := createOpenAIChatCompletionsTestPayload(testModelID, prompt)
 	payloadBytes, _ := json.Marshal(payload)
+	if account.Platform == PlatformWorkBuddy {
+		var err error
+		payloadBytes, err = workBuddyChatBody(payloadBytes)
+		if err != nil {
+			return s.sendErrorAndEnd(c, err.Error())
+		}
+	}
 
 	s.sendEvent(c, TestEvent{Type: "test_start", Model: testModelID})
 	s.sendEvent(c, TestEvent{Type: "status", Text: "正在通过 /v1/chat/completions 测试连接"})
@@ -2265,6 +2272,9 @@ func (s *AccountTestService) testOpenAIChatCompletionsConnection(
 
 	// 官方 OpenCode / Command Code 上游收敛为规范客户端 UA，与真实转发路径一致。
 	applyOpenCodeUpstreamUserAgent(account, apiURL, req.Header)
+	if account.Platform == PlatformWorkBuddy {
+		account.applyWorkBuddyHeaders(req, c, payloadBytes)
+	}
 
 	// 账号级请求头覆写：测试请求与真实转发保持一致的最终头
 	account.ApplyHeaderOverrides(req.Context(), req.Header)

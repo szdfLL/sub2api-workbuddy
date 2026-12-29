@@ -49,7 +49,7 @@
         <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
           <label class="input-label mb-0">{{ t('admin.accounts.accountName') }}</label>
           <UpstreamGroupSyncButton
-            v-if="form.type === 'apikey'"
+            v-if="form.type === 'apikey' && form.platform !== 'workbuddy'"
             v-model:name="form.name"
             v-model:notes="form.notes"
             :source="upstreamGroupSource"
@@ -806,7 +806,7 @@
       </div>
 
       <!-- API Protocol Selection (Kimi / Zhipu / DeepSeek / OpenCode) -->
-      <div v-if="isMultiProtocolPlatform" class="mt-4">
+      <div v-if="isMultiProtocolPlatform && form.platform !== 'workbuddy'" class="mt-4">
         <label class="input-label">{{ t('admin.accounts.cnProviders.apiProtocol.title') }}</label>
         <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <button
@@ -1650,7 +1650,12 @@
 
       <!-- API Key input (only for apikey type, excluding Antigravity which has its own fields) -->
       <div v-if="form.type === 'apikey' && form.platform !== 'antigravity'" class="space-y-4">
-        <div v-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive'">
+        <WorkBuddyFields
+          v-if="form.platform === 'workbuddy'"
+          v-model:uid="workBuddyUID"
+          v-model:enterprise="workBuddyEnterprise"
+        />
+        <div v-else-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive'">
           <label class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
           <input
             v-model="apiKeyBaseUrl"
@@ -1700,7 +1705,7 @@
           :plan="currentOpenCodeOrCNMode()"
         />
         <div>
-          <label class="input-label">{{ t('admin.accounts.apiKeyRequired') }}</label>
+          <label class="input-label">{{ form.platform === 'workbuddy' ? 'WorkBuddy Access Token *' : t('admin.accounts.apiKeyRequired') }}</label>
           <input
             v-model="apiKeyValue"
             type="password"
@@ -1711,8 +1716,9 @@
           <p v-if="apiKeyHint" class="input-hint">{{ apiKeyHint }}</p>
         </div>
 
-        <!-- 上游倍率自动探测：全部 API-key 平台可用（所在区块已限定 apikey 类型） -->
+        <!-- WorkBuddy 只直连官方端点，不支持中转站倍率探测。 -->
         <div
+          v-if="form.platform !== 'workbuddy'"
           class="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 dark:border-dark-600"
         >
           <div>
@@ -4466,6 +4472,7 @@ import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import GrokBaseUrlPresets from '@/components/account/GrokBaseUrlPresets.vue'
 import CnBaseUrlPresets from '@/components/account/CnBaseUrlPresets.vue'
+import WorkBuddyFields from '@/components/account/WorkBuddyFields.vue'
 import { applyExplicitCacheUpstreamCredentials, isOfficialGeminiBaseUrl } from '@/utils/geminiExplicitCache'
 import OpenCodeGoProtocolRulesEditor from '@/components/account/OpenCodeGoProtocolRulesEditor.vue'
 import HeaderOverrideEditor from '@/components/account/HeaderOverrideEditor.vue'
@@ -4605,6 +4612,8 @@ const apiKeyBaseUrlPlaceholder = computed(() => {
 
 const apiKeyValuePlaceholder = computed(() => {
   switch (form.platform) {
+    case 'workbuddy':
+      return 'Access Token'
     case 'openai':
       return 'sk-proj-...'
     case 'gemini':
@@ -4737,6 +4746,13 @@ const openCodeGoProtocolRules = ref<OpenCodeGoProtocolRule[]>(
 // 智谱团队版 Coding Plan：组织/项目 ID，写入 credentials 供额度探测切换团队端点
 const zhipuOrganization = ref('')
 const zhipuProject = ref('')
+const workBuddyUID = ref('')
+const workBuddyEnterprise = ref('')
+const workBuddyCredentials = computed(() => ({
+  account_mode: accountMode.value,
+  workbuddy_uid: workBuddyUID.value.trim(),
+  workbuddy_enterprise_id: workBuddyEnterprise.value.trim()
+}))
 const adaptiveBaseUrls = ref<Record<CnNativeApiProtocol, string>>({
   chat_completions: '',
   anthropic: '',
@@ -4905,7 +4921,7 @@ function selectGenericMultiProtocolPlatform(platform: string) {
   form.platform = platform
   form.type = 'apikey'
   accountCategory.value = 'apikey'
-  apiProtocol.value = 'adaptive'
+  apiProtocol.value = platform === 'workbuddy' ? 'chat_completions' : 'adaptive'
   accountMode.value = resolveProviderAccountMode(platform, undefined)
   apiKeyBaseUrl.value = defaultCNBaseUrl(platform, accountMode.value, apiProtocol.value)
   resetAdaptiveBaseUrls(platform, accountMode.value)
@@ -4998,6 +5014,7 @@ const syncPreviewCredentials = computed(() => {
     type: form.type,
     base_url: previewBaseUrl.value || undefined,
     api_key: apiKeyValue.value,
+    ...(form.platform === 'workbuddy' ? workBuddyCredentials.value : {}),
     ...(modelMapping ? { model_mapping: modelMapping } : {})
   }
 })
@@ -5549,7 +5566,13 @@ watch(
 // Reset platform-specific settings when platform changes
 watch(
   () => form.platform,
-  (newPlatform) => {
+  (newPlatform, previousPlatform) => {
+    if (newPlatform === 'workbuddy' || previousPlatform === 'workbuddy') {
+      apiKeyValue.value = ''
+      workBuddyUID.value = ''
+      workBuddyEnterprise.value = ''
+      upstreamGroupSyncEnabled.value = false
+    }
     // Reset base URL based on platform
     if (isMultiProtocolApiKeyPlatform(newPlatform)) {
       apiKeyBaseUrl.value = defaultCNBaseUrl(newPlatform, currentOpenCodeOrCNMode(), apiProtocol.value)
@@ -6608,6 +6631,7 @@ const handleSubmit = async () => {
   // 通用路径（直接 doCreateAccount），不经过 createAccountAndFinish。
   if (isMultiProtocolApiKeyPlatform(form.platform)) {
     credentials.account_mode = currentOpenCodeOrCNMode()
+    if (form.platform === 'workbuddy') Object.assign(credentials, workBuddyCredentials.value)
     if (form.platform === 'ollama_cloud' && ollamaAccountMode.value === 'ollama_credits') {
       // Ollama Cloud credits 模式需同时录入月度信用额度（USD）作为分母。
       const monthlyCreditUsd = parseOllamaMonthlyCreditUsd(ollamaMonthlyCreditUsdInput.value)
@@ -6719,7 +6743,7 @@ const handleSubmit = async () => {
     rate_multiplier: resolvedRateMultiplier.value,
     group_ids: form.group_ids,
     extra: withUpstreamRequestIdHeader(extra),
-    upstream_billing_probe_enabled: upstreamBillingAutoProbeEnabled.value,
+    upstream_billing_probe_enabled: form.platform !== 'workbuddy' && upstreamBillingAutoProbeEnabled.value,
     upstream_billing_group_sync_enabled: upstreamGroupSyncEnabled.value,
     auto_pause_on_expired: autoPauseOnExpired.value
   })

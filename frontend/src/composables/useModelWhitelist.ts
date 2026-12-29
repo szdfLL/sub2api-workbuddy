@@ -549,6 +549,7 @@ export function getModelsByPlatform(platform: string): string[] {
     case 'yi': return yiModels
     case 'moonshot':
     case 'kimi': return moonshotModels
+    case 'workbuddy': return ['deepseek-v4.1-flash', 'glm-5.3-flash', 'glm-5.3']
     case 'opencode_go': return [
       'grok-4.7', 'grok-4.6', 'gpt-5.6-luna',
       'glm-5.3-flash', 'glm-5.3', 'glm-5.2', 'glm-5.1',

@@ -2275,6 +2275,8 @@ func setDefaults() {
 		"opencode.ai",
 		"ollama.com",
 		"www.ollama.com",
+		"www.workbuddy.cn",
+		"www.workbuddy.ai",
 		"generativelanguage.googleapis.com",
 		"cloudcode-pa.googleapis.com",
 		"*.openai.azure.com",

@@ -2,7 +2,11 @@
 
 <img src="assets/logo.svg" alt="Sub2API Logo" width="128" />
 
-# Sub2API
+# Sub2API · WorkBuddy
+
+**本プロジェクトは [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api) の非公式フォークです。**
+
+[920c286](https://github.com/Wei-Shaw/sub2api/commit/920c2868da79c98f035e1a8868cab4f971726c4c) をベースに、WorkBuddy 中国版・国際版のアカウント管理、モデル同期、リバースプロキシを追加しました。本リポジトリのソースからビルドしてください。[設定ガイド（中国語）](docs/WORKBUDDY_CN.md)
 
 [![Go](https://img.shields.io/badge/Go-1.27.0-00ADD8.svg)](https://golang.org/)
 [![Vue](https://img.shields.io/badge/Vue-3.4+-4FC08D.svg)](https://vuejs.org/)

@@ -824,9 +824,10 @@ const currentFiles = computed((): FileConfig[] => {
         return generateRoutedCodexFiles(apiBase, apiKey, 'composite')
       }
       return generateAnthropicFiles(baseRoot, apiKey)
+    case 'workbuddy':
     case 'ollama_cloud':
       if (activeClientTab.value === 'codex') {
-        return generateRoutedCodexFiles(apiBase, apiKey, 'ollama_cloud')
+        return generateRoutedCodexFiles(apiBase, apiKey, props.platform)
       }
       return generateAnthropicFiles(baseRoot, apiKey)
     default:
@@ -1322,6 +1323,7 @@ function generateRoutedCodexFiles(
     minimax: 'MiniMax-M3',
     opencode_go: 'glm-5.3',
     ollama_cloud: 'gpt-oss:120b',
+    workbuddy: 'deepseek-v4.1-flash',
     composite: 'gpt-6.1-sol'
   }
   const preferredModel = preferredModels[platform] || ''
@@ -1341,6 +1343,7 @@ function generateRoutedCodexFiles(
     command_code: 'Command Code',
     cline: 'Cline',
     ollama_cloud: 'Ollama Cloud',
+    workbuddy: 'WorkBuddy',
     composite: 'Composite'
   }
   const label = labels[platform]

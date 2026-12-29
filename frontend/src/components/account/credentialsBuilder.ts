@@ -407,6 +407,10 @@ export function providerHasModelCatalog(platform: string): boolean {
 /** 接入模式的展示名；未知模式原样显示。 */
 export function providerModeLabel(mode: string, t: (key: string) => string): string {
   switch (mode) {
+    case 'cn':
+      return t('admin.accounts.workbuddy.cn')
+    case 'global':
+      return t('admin.accounts.workbuddy.global')
     case 'payg':
       return t('admin.accounts.cnProviders.accountMode.payg')
     case 'coding':

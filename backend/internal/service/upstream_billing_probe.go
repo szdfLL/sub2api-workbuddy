@@ -630,6 +630,10 @@ var errBillingUnsupported = errors.New("unsupported")
 
 func (s *UpstreamBillingProbeService) fetchBilling(ctx context.Context, account *Account, includeGroup bool, now time.Time) (upstreamBillingReply, error) {
 	var result upstreamBillingReply
+	// WorkBuddy 仅允许直连官方接口，不向自定义中转发送登录令牌。
+	if account.Platform == PlatformWorkBuddy {
+		return result, errBillingUnsupported
+	}
 	if s.accountTestService == nil || s.accountTestService.httpUpstream == nil {
 		return result, errors.New("transport_unavailable")
 	}

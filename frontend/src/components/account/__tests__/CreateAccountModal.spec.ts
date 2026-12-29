@@ -872,9 +872,29 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     const labels = (testid: string) =>
       wrapper.get(`[data-testid="${testid}"]`).findAll('button').map(button => button.text().trim())
     expect(labels('platform-row-cn')).toEqual(['Kimi', 'Zhipu GLM', 'DeepSeek', 'MiniMax'])
-    expect(labels('platform-row-aggregators')).toEqual(['OpenCode', 'Command Code', 'Cline', 'Ollama'])
+    expect(labels('platform-row-aggregators')).toEqual(['OpenCode', 'Command Code', 'Cline', 'WorkBuddy', 'Ollama'])
     // Ollama Cloud 有专属表单（双额度模式），不得再由平台清单生成一个通用按钮。
     expect(wrapper.find('[data-testid="platform-button-ollama_cloud"]').exists()).toBe(false)
+  })
+
+  it('creates a global WorkBuddy account with an access token and tenant identity', async () => {
+    const wrapper = mountModal()
+    await wrapper.get('[data-testid="platform-button-workbuddy"]').trigger('click')
+    await wrapper.get('[data-testid="generic-account-mode"]').findAll('button')[1].trigger('click')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('wb')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('test-token')
+    await wrapper.get('[data-testid="workbuddy-uid"]').setValue('test-user')
+    await wrapper.get('[data-testid="workbuddy-enterprise"]').setValue('test-tenant')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]).toMatchObject({
+      platform: 'workbuddy', type: 'apikey',
+      credentials: {
+        account_mode: 'global', api_protocol: 'chat_completions',
+        base_url: 'https://www.workbuddy.ai/v2', api_key: 'test-token',
+        workbuddy_uid: 'test-user', workbuddy_enterprise_id: 'test-tenant'
+      }
+    })
   })
 
   it('creates a Cline account without an account type and with only the Chat Completions endpoint', async () => {

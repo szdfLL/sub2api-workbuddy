@@ -785,6 +785,13 @@ export default {
       baseUrl: 'Base URL',
       baseUrlHint: '留空使用官方 Anthropic API',
       apiKeyRequired: 'API Key *',
+      workbuddy: {
+        cn: '国内版 · workbuddy.cn',
+        global: '国际版 · workbuddy.ai',
+        uid: '用户 UID（可选）',
+        enterprise: '企业 ID（个人账号留空）',
+        hint: '请使用所选区域内自己账号的 Access Token，不含 Bearer 前缀。令牌到期后需手动更新。可同步模型列表，或配置模型映射。'
+      },
       apiKeyPlaceholder: 'sk-ant-api03-...',
       apiKeyHint: '您的 Claude Console API Key',
       upstreamRequestIdHeader: '上游ID',

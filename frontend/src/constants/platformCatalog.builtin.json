@@ -307,6 +307,30 @@
           }
         ]
       }
+    },
+    {
+      "id": "workbuddy",
+      "display_name": "WorkBuddy",
+      "gateway": "openai",
+      "cn_provider": false,
+      "multi_protocol": {
+        "default_mode": "cn",
+        "routing": "by_inbound",
+        "modes": [
+          {
+            "mode": "cn",
+            "base_urls": {
+              "chat_completions": "https://www.workbuddy.cn/v2"
+            }
+          },
+          {
+            "mode": "global",
+            "base_urls": {
+              "chat_completions": "https://www.workbuddy.ai/v2"
+            }
+          }
+        ]
+      }
     }
   ],
   "composite_precedence": [
@@ -323,6 +347,7 @@
     "typesafe",
     "command_code",
     "cline",
-    "ollama_cloud"
+    "ollama_cloud",
+    "workbuddy"
   ]
 }
