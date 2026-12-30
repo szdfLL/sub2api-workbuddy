@@ -1185,6 +1185,22 @@ export default {
         keepHiddenAutoModes: '保留上游隐藏的 Codex 自动模式',
         keepHiddenAutoModesHint: '保留 codex-auto-review 等上游已在模型选择器中隐藏的自动模式，不再移除。Codex 将使用专用审查模型完成自动审批；上游清单没有其他改动时可沿用上游 ETag。默认关闭。'
       },
+      universal: {
+        title: '通用分组',
+        hint: '首次保存创建专属综合分组。保存会按所选模型重建该组账号绑定、自动路由及白名单，包括其他专属分组中的可调度账号。请审核后再授权用户绑定 Key。',
+        search: '搜索来源或模型',
+        all: '全选当前结果',
+        none: '取消当前结果',
+        count: '已选 {n} 项',
+        estimated: '平台默认，未验证',
+        unknown: '有 {n} 个账号无法列出模型，请先同步或配置具体映射。',
+        missing: '上次选择中有 {n} 项当前不可用，保存后将移除。',
+        refresh: '重新扫描',
+        save: '保存并同步',
+        done: '已保存通用分组 #{id}，请为用户授权并绑定 Key。',
+        error: '未能读取或保存通用分组',
+        empty: '暂无匹配模型',
+      },
       compositeRoutes: {
         action: '路由',
         title: 'Composite 路由',

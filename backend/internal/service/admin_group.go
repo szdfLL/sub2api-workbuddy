@@ -1078,7 +1078,8 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if input.MessagesDispatchModelConfig != nil {
 		group.MessagesDispatchModelConfig = normalizeOpenAIMessagesDispatchModelConfig(*input.MessagesDispatchModelConfig)
 	}
-	if input.ModelAllowlist != nil {
+	// The universal editor updates aliases, routes and bindings atomically.
+	if input.ModelAllowlist != nil && !group.ModelAllowlist.Universal {
 		modelAllowlist, err := normalizeGroupModelAllowlist(*input.ModelAllowlist)
 		if err != nil {
 			return nil, err

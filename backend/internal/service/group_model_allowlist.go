@@ -14,18 +14,19 @@ import (
 // GroupModelAllowlist 是 service 层的分组模型白名单（与 domain.GroupModelAllowlist
 // 字段一致，ent 持久化用 domain 类型，边界处显式转换）。
 type GroupModelAllowlist struct {
-	Enabled bool     `json:"enabled"`
-	Models  []string `json:"models,omitempty"`
+	Universal bool     `json:"universal,omitempty"`
+	Enabled   bool     `json:"enabled"`
+	Models    []string `json:"models,omitempty"`
 }
 
 // DomainGroupModelAllowlist 把 service 白名单转换为 ent 持久化使用的 domain 类型。
 func DomainGroupModelAllowlist(cfg GroupModelAllowlist) domain.GroupModelAllowlist {
-	return domain.GroupModelAllowlist{Enabled: cfg.Enabled, Models: cfg.Models}
+	return domain.GroupModelAllowlist{Enabled: cfg.Enabled, Models: cfg.Models, Universal: cfg.Universal}
 }
 
 // GroupModelAllowlistFromDomain 把 ent 读出的 domain 白名单转换为 service 类型。
 func GroupModelAllowlistFromDomain(cfg domain.GroupModelAllowlist) GroupModelAllowlist {
-	return GroupModelAllowlist{Enabled: cfg.Enabled, Models: cfg.Models}
+	return GroupModelAllowlist{Enabled: cfg.Enabled, Models: cfg.Models, Universal: cfg.Universal}
 }
 
 // supplementUnmappedOpenAIModels ensures a partial mapping catalog does not
@@ -98,6 +99,11 @@ func (a GroupModelAllowlist) Allows(model string) bool {
 	model = strings.TrimSpace(model)
 	if model == "" {
 		return true
+	}
+	// Managed aliases must match the case-sensitive exact route; normalization
+	// here would let variants fall through to automatic platform detection.
+	if a.Universal {
+		return slices.Contains(a.Models, model)
 	}
 	candidates := groupModelAllowlistCandidates(model)
 	for _, entry := range a.Models {

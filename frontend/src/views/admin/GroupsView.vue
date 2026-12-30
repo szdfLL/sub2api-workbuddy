@@ -102,6 +102,9 @@
               <Icon name="arrowsUpDown" size="md" class="mr-2" />
               {{ t("admin.groups.sortOrder") }}
             </button>
+            <button v-if="!authStore.isSimpleMode" class="btn btn-secondary" @click="showUniversal = true">
+              {{ t("admin.groups.universal.title") }}
+            </button>
             <button
               @click="openCreateModal"
               class="btn btn-primary"
@@ -478,6 +481,7 @@
     </TablePageLayout>
 
     <!-- Create Group Modal -->
+    <UniversalGroup v-if="showUniversal" @close="showUniversal = false" @saved="loadGroups()" />
     <BaseDialog
       :show="showCreateModal"
       :title="t('admin.groups.createGroup')"
@@ -4244,6 +4248,7 @@ import Pagination from "@/components/common/Pagination.vue";
 import Toggle from "@/components/common/Toggle.vue";
 import HelpTooltip from "@/components/common/HelpTooltip.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
+import UniversalGroup from "./UniversalGroup.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import EmptyState from "@/components/common/EmptyState.vue";
 import Select from "@/components/common/Select.vue";
@@ -4777,6 +4782,7 @@ const sortState = reactive({
 
 let abortController: AbortController | null = null;
 
+const showUniversal = ref(false);
 const showCreateModal = ref(false);
 const showEditModal = ref(false);
 const showDeleteDialog = ref(false);

@@ -83,6 +83,41 @@ func TestCompositeTargetPlatformMiddlewareResolvesModelAndRestoresBody(t *testin
 	require.Equal(t, http.StatusNoContent, w.Code)
 }
 
+func TestUniversalGroupRoutes(t *testing.T) {
+	router := gin.New()
+	group := &service.Group{ID: 1, Platform: service.PlatformComposite}
+	group.ModelAllowlist = service.GroupModelAllowlist{Universal: true, Enabled: true, Models: []string{"DS_DeepSeek", "WB_DeepSeek"}}
+	var routes []service.CompositeModelRoute
+	for alias, platform := range map[string]string{"DS_DeepSeek": "deepseek", "WB_DeepSeek": "workbuddy", "WB_disabled": "workbuddy"} {
+		routes = append(routes, service.CompositeModelRoute{
+			GroupID: 1, PublicModel: alias, TargetPlatform: platform, UpstreamModel: "DeepSeek",
+			MatchType: service.CompositeRouteMatchExact, Endpoint: service.CompositeRouteEndpointAny, Enabled: true,
+		})
+	}
+	resolver := service.NewCompositeRouteResolver(compositeRouteRepoStub{routes: routes})
+	router.Use(func(c *gin.Context) {
+		c.Set(string(servermiddleware.ContextKeyAPIKey), &service.APIKey{GroupID: &group.ID, Group: group})
+	}, servermiddleware.GroupModelAllowlist(), compositeTargetPlatformMiddleware(resolver))
+	router.POST("/v1/chat/completions", func(c *gin.Context) {
+		platform, _ := service.ResolvedTargetPlatformFromContext(c.Request.Context())
+		body, err := io.ReadAll(c.Request.Body)
+		require.NoError(t, err)
+		require.JSONEq(t, `{"model":"DeepSeek"}`, string(body))
+		c.String(200, "%s", platform)
+	})
+	for alias, want := range map[string]string{"DS_DeepSeek": "deepseek", "WB_DeepSeek": "workbuddy", "DeepSeek": "", "WB_disabled": "", "wb_deepseek": "", "WB_DeepSeek-thinking": ""} {
+		req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"`+alias+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if want == "" {
+			require.Equal(t, 404, w.Code)
+		} else {
+			require.Equal(t, want, w.Body.String())
+		}
+	}
+}
+
 func TestCompositeTargetPlatformMiddlewareUsesExplicitRouteAndRewritesBody(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()

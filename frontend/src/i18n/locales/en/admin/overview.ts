@@ -1188,6 +1188,22 @@ export default {
         keepHiddenAutoModes: 'Keep upstream-hidden Codex automatic modes',
         keepHiddenAutoModesHint: 'Keep automatic modes such as codex-auto-review that upstream already hides from the model picker instead of removing them. Codex then reviews approvals with its dedicated reviewer model, and an otherwise unchanged upstream manifest keeps its ETag. Off by default.'
       },
+      universal: {
+        title: 'Universal group',
+        hint: 'First save creates an exclusive composite group. Saving rebuilds its account bindings, managed routes and allowlist, including eligible accounts from other exclusive groups. Review before granting key access.',
+        search: 'Search provider or model',
+        all: 'Select results',
+        none: 'Clear results',
+        count: '{n} selected',
+        estimated: 'Platform default, unverified',
+        unknown: '{n} accounts have no discoverable models. Sync or configure explicit mappings first.',
+        missing: '{n} previous selections are unavailable and will be removed on save.',
+        refresh: 'Rescan',
+        save: 'Save and sync',
+        done: 'Saved universal group #{id}. Grant access and bind a key.',
+        error: 'Could not load or save the universal group',
+        empty: 'No matching models',
+      },
       compositeRoutes: {
         action: 'Routes',
         title: 'Composite Routes',

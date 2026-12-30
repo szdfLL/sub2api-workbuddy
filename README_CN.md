@@ -12,6 +12,8 @@
 
 管理员可为每位用户配置[模型时段优惠](docs/USER_MODEL_DISCOUNTS_CN.md)，用户可在个人设置查看自己的优惠规则。
 
+标准模式下可配置[通用分组](docs/UNIVERSAL_GROUP_CN.md)，用同一个 Key 按来源调用不同平台的模型，例如 `WB_DeepSeek` 和 `DS_DeepSeek`。
+
 [![Go](https://img.shields.io/badge/Go-1.27.0-00ADD8.svg)](https://golang.org/)
 [![Vue](https://img.shields.io/badge/Vue-3.4+-4FC08D.svg)](https://vuejs.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791.svg)](https://www.postgresql.org/)
