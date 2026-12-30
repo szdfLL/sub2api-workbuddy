@@ -206,6 +206,12 @@ func RegisterGatewayRoutes(
 	}
 
 	// API网关（Claude API兼容）
+	dsh := r.Group("/dsh/v1", groupBodyLimit, clientRequestID, opsErrorLogger, endpointNorm,
+		gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, compositeTarget,
+		requireGroupAnthropic, requireDSHWorkBuddy)
+	dsh.GET("/models", h.Gateway.Models)
+	dsh.POST("/chat/completions", h.OpenAIGateway.ChatCompletions)
+
 	gateway := r.Group("/v1")
 	gateway.Use(groupBodyLimit)
 	gateway.Use(clientRequestID)
@@ -545,6 +551,24 @@ func dispatchCodexModelsGateway(c *gin.Context, openAIHandler, generatedHandler 
 		return
 	}
 	generatedHandler(c)
+}
+
+// Only enter DSH mode after the public model has passed the group allowlist and routing.
+func requireDSHWorkBuddy(c *gin.Context) {
+	key, ok := middleware.GetAPIKeyFromContext(c)
+	if ok && key != nil && key.Group != nil {
+		group := key.Group
+		universal := group.Platform == service.PlatformComposite && group.ModelAllowlistEnabled() && group.ModelAllowlist.Universal
+		if group.Platform == service.PlatformWorkBuddy || (universal &&
+			(c.Request.Method == http.MethodGet || getGroupPlatform(c) == service.PlatformWorkBuddy)) {
+			c.Set(service.DSHWorkBuddyKey, true)
+			c.Next()
+			return
+		}
+	}
+	c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": gin.H{
+		"type": "permission_error", "message": "DSH requires a WorkBuddy group or a WorkBuddy model in the universal group",
+	}})
 }
 
 // getGroupPlatform extracts the group platform from the API Key stored in context.

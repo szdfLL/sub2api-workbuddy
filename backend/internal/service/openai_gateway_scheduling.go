@@ -368,6 +368,9 @@ func openAISchedulingPlatformMatchesAccount(ctx context.Context, account *Accoun
 // requireCompact 透传给上游 supportsOpenAIRequestModel：GPT-5.5 退役判定按
 // compact 语义解析公开别名投影后的上游模型名。
 func openAISchedulingModelSupported(ctx context.Context, account *Account, requestedModel string, requireCompact bool) bool {
+	if !matchesWorkBuddyRegion(ctx, account) {
+		return false
+	}
 	if account == nil || requestedModel == "" {
 		return true
 	}

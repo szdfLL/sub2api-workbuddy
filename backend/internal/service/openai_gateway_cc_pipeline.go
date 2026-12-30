@@ -257,7 +257,7 @@ func (s *OpenAIGatewayService) sendCCUpstreamRequest(
 			}
 		}
 		var err error
-		body, err = workBuddyChatBody(body)
+		body, err = prepareWorkBuddyChat(body, c != nil && c.GetBool(DSHWorkBuddyKey))
 		if err != nil {
 			writeServiceLocalInvalidRequestResponse(c, err.Error())
 			return nil, err
@@ -321,6 +321,10 @@ func (s *OpenAIGatewayService) sendCCUpstreamRequest(
 	resp, err := s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 	if err != nil {
 		return nil, s.handleOpenAIUpstreamTransportError(ctx, c, account, err, false)
+	}
+	if account.Platform == PlatformWorkBuddy && (resp.StatusCode == http.StatusBadRequest ||
+		(resp.StatusCode == http.StatusForbidden && c != nil && c.GetBool(DSHWorkBuddyKey))) {
+		normalizeWorkBuddyBadRequest(resp)
 	}
 	if account.Platform == PlatformWorkBuddy && !stream && resp.StatusCode == http.StatusOK {
 		s.bufferWorkBuddyStream(c, account, resp)

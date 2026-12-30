@@ -66,6 +66,7 @@ export default {
 
   // API Keys
   keys: {
+    dshWorkBuddy: 'Copy DSH · WorkBuddy URL',
     riskNotice: 'To investigate abuse, the platform may retain flagged accounts’ request text for admin review for {days} days.',
     riskFallback: 'The platform may record flagged accounts’ request text for admin review of abuse.',
     riskOff: 'Recording of flagged user requests is paused.',

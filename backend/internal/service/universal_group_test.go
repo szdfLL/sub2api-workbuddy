@@ -60,15 +60,28 @@ func TestUniversalModels(t *testing.T) {
 	disabled.Schedulable = false
 	synthetic := makeAccount(5, "openai")
 	synthetic.Extra = map[string]any{"synthetic_ui_test": true}
-	models, n := universalCandidates([]Account{makeAccount(1, "workbuddy"), makeAccount(2, "deepseek"), makeAccount(3, "workbuddy"), disabled, synthetic})
+	cn := makeAccount(1, "workbuddy")
+	global := makeAccount(6, "workbuddy")
+	global.Credentials["account_mode"] = "global"
+	models, n := universalCandidates([]Account{cn, makeAccount(2, "deepseek"), makeAccount(3, "workbuddy"), disabled, synthetic, global})
 	require.Zero(t, n)
-	require.Len(t, models, 2)
+	require.Len(t, models, 3)
 	require.Equal(t, "DS_DeepSeek", models[0].Public)
-	require.Equal(t, "WB_DeepSeek", models[1].Public)
+	require.Equal(t, "WB_DeepSeek_cn", models[1].Public)
+	require.Equal(t, "WB_DeepSeek_gl", models[2].Public)
+	require.Equal(t, []int64{6}, models[2].Accounts)
+	for _, m := range models[1:] {
+		ctx := WithCompositeRouteDecision(context.Background(), CompositeRouteDecision{
+			Matched: true, PublicModel: m.Public, UpstreamModel: m.Model, TargetPlatform: m.Platform,
+		})
+		require.Equal(t, m.Public == "WB_DeepSeek_cn", matchesWorkBuddyRegion(ctx, &cn))
+		require.Equal(t, m.Public == "WB_DeepSeek_gl", matchesWorkBuddyRegion(ctx, &global))
+	}
 	require.Equal(t, "DeepSeek", models[1].Model)
 	require.Equal(t, []int64{1, 3}, models[1].Accounts)
 	allow := GroupModelAllowlist{Enabled: true, Models: []string{models[1].Public}}
-	require.True(t, allow.Allows("WB_DeepSeek"))
+	require.True(t, allow.Allows("WB_DeepSeek_cn"))
+	require.False(t, allow.Allows("WB_DeepSeek_gl"))
 	require.False(t, allow.Allows("DS_DeepSeek"))
 	require.False(t, allow.Allows("DeepSeek"))
 }

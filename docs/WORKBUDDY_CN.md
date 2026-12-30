@@ -2,6 +2,14 @@
 
 这是 sub2api 的非官方 WorkBuddy 直连适配，不需要单独运行其他网关。只使用自己获得授权的账号，遵守服务商的使用要求。上游协议可能变更，部署前请用自己的账号测试。
 
+## DSH 专用入口
+
+在「API 密钥」页点「复制 DSH · WorkBuddy 地址」。在 DeepSeek Harness 的 OpenAI 兼容供应商中选择 Chat Completions，填入 `https://你的域名/dsh/v1`，密钥使用本站 WorkBuddy 分组或通用分组的 Key。反向代理如果仅转发了 `/v1/`，还需要向同一个后端转发 `/dsh/v1/` 并关闭流式缓冲。
+
+- `GET /dsh/v1/models`：获取可选模型。通用分组仅显示 WB 别名；升级后重新扫描并保存，选择 `_cn` 或 `_gl`。普通 WorkBuddy 分组使用原模型名。
+- `POST /dsh/v1/chat/completions`：支持流式及非流式，复用分组权限、计费和账号池。只接受 WorkBuddy，不提供 Responses 或 Messages。
+- 该入口针对 DSH 处理工具选择、工具参数结构及多轮推理字段。协议参考 [dsh-connect-workbuddy](https://github.com/dingminhua/dsh-connect-workbuddy/blob/main/src/upstream.ts)。这是服务端兼容入口，不需要安装该插件，也不会读取客户端本地 WorkBuddy 登录凭证。
+
 ## 配置
 
 1. 从修改后的源码重新构建前后端。若使用 Docker，请在仓库根目录执行 `docker build -t sub2api-workbuddy:local .`，将现有部署的应用镜像换为此本地镜像，保留数据库和 Redis 配置。直接使用原项目的预构建镜像不会包含此适配。升级前备份数据库，首次启动时由迁移 `255_workbuddy_contributions.sql` 创建贡献记录表。

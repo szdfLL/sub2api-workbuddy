@@ -83,6 +83,33 @@ func TestCompositeTargetPlatformMiddlewareResolvesModelAndRestoresBody(t *testin
 	require.Equal(t, http.StatusNoContent, w.Code)
 }
 
+func TestDSHWorkBuddyOnly(t *testing.T) {
+	for _, tc := range []struct {
+		platform string
+		target   string
+		want     int
+	}{
+		{"workbuddy", "", 204},
+		{"openai", "", 403},
+		{"composite", "workbuddy", 204},
+		{"composite", "openai", 403},
+		{"composite", "", 403},
+	} {
+		router := gin.New()
+		router.POST("/dsh/v1/chat/completions", func(c *gin.Context) {
+			group := &service.Group{Platform: tc.platform, ModelAllowlist: service.GroupModelAllowlist{Enabled: true, Universal: true}}
+			c.Set(string(servermiddleware.ContextKeyAPIKey), &service.APIKey{Group: group})
+			c.Request = c.Request.WithContext(service.WithResolvedTargetPlatform(c.Request.Context(), tc.target))
+		}, requireDSHWorkBuddy, func(c *gin.Context) {
+			require.True(t, c.GetBool(service.DSHWorkBuddyKey))
+			c.Status(204)
+		})
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest("POST", "/dsh/v1/chat/completions", nil))
+		require.Equal(t, tc.want, w.Code)
+	}
+}
+
 func TestUniversalGroupRoutes(t *testing.T) {
 	router := gin.New()
 	group := &service.Group{ID: 1, Platform: service.PlatformComposite}

@@ -66,6 +66,7 @@ export default {
 
   // API Keys
   keys: {
+    dshWorkBuddy: '复制 DSH · WorkBuddy 地址',
     riskNotice: '为核实滥用风险，平台可能记录风险账号的请求文本，限管理员查看，保留 {days} 天。',
     riskFallback: '平台可能记录风险账号的请求文本，供管理员核实滥用风险。',
     riskOff: '当前已暂停风险用户请求记录。',

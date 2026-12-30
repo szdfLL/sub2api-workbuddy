@@ -24,6 +24,11 @@
               @update:model-value="onStatusFilterChange"
             />
           </div>
+          <button type="button" class="btn btn-secondary btn-sm" :title="dshBaseURL"
+                  @click="clipboardCopy(dshBaseURL, t('keys.copied'))">
+            <Icon name="clipboard" size="sm" class="mr-1" />
+            {{ t('keys.dshWorkBuddy') }}
+          </button>
           <EndpointPopover
             v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
             :api-base-url="publicSettings?.api_base_url || ''"
@@ -1435,6 +1440,10 @@ const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const groupSelectorKeyId = ref<number | null>(null)
 const publicSettings = ref<PublicSettings | null>(null)
+const dshBaseURL = computed(() => {
+  const base = publicSettings.value?.api_base_url?.trim() || window.location.origin
+  return base.replace(/\/+$/, '').replace(/\/(?:dsh\/)?v1$/, '') + '/dsh/v1'
+})
 const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
 const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)

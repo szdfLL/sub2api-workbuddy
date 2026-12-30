@@ -1472,6 +1472,15 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 		if apiKey != nil && apiKey.Group != nil && apiKey.Group.ModelAllowlistEnabled() {
 			models = apiKey.Group.ModelAllowlist.FilterForListing(models)
 		}
+		if c.GetBool(service.DSHWorkBuddyKey) {
+			wb := make([]string, 0)
+			for _, model := range models {
+				if strings.HasPrefix(model, "WB_") {
+					wb = append(wb, model)
+				}
+			}
+			models = wb
+		}
 		writeModelsList(c, platform, filter.FilterIDs(models))
 		return
 	}

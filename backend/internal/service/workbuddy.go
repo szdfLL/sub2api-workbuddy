@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 
@@ -102,6 +103,10 @@ func (a *Account) applyWorkBuddyIdentity(req *http.Request) {
 
 // 不改变客户端的 stream 语义；非流式由网关收齐 SSE 后再走原有的协议转换。
 func workBuddyChatBody(body []byte) ([]byte, error) {
+	return prepareWorkBuddyChat(body, false)
+}
+
+func prepareWorkBuddyChat(body []byte, dsh bool) ([]byte, error) {
 	var request map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
@@ -111,19 +116,54 @@ func workBuddyChatBody(body []byte) ([]byte, error) {
 	request["stream"] = true
 	request["stream_options"] = map[string]bool{"include_usage": true}
 	messages, _ := request["messages"].([]any)
+	if dsh {
+		if err := adaptDSHWorkBuddy(request, messages); err != nil {
+			return nil, err
+		}
+	}
+	normalized := messages[:0]
 	for _, raw := range messages {
 		msg, _ := raw.(map[string]any)
 		if msg["role"] == "developer" {
 			msg["role"] = "system"
 		}
-		parts, _ := msg["content"].([]any)
-		for _, part := range parts {
-			item, _ := part.(map[string]any)
-			if url, ok := item["image_url"].(string); ok {
-				item["image_url"] = map[string]string{"url": url}
+		// Clients can replay Responses reasoning blocks on later turns.
+		// These are not valid WorkBuddy chat content, even for reasoning models.
+		if parts, ok := msg["content"].([]any); ok {
+			kept := parts[:0]
+			for _, part := range parts {
+				item, _ := part.(map[string]any)
+				kind, _ := item["type"].(string)
+				switch strings.TrimSpace(kind) {
+				case "reasoning", "reasoning_text", "thinking", "redacted_thinking":
+					continue
+				case "input_text", "output_text":
+					item["type"] = "text"
+				case "input_image":
+					item["type"] = "image_url"
+				}
+				if url, ok := item["image_url"].(string); ok {
+					item["image_url"] = map[string]string{"url": url}
+				}
+				kept = append(kept, part)
+			}
+			if len(kept) == 0 && len(parts) > 0 {
+				calls, _ := msg["tool_calls"].([]any)
+				if msg["role"] == "assistant" && len(calls) == 0 && msg["function_call"] == nil {
+					continue
+				}
+				msg["content"] = ""
+			} else {
+				msg["content"] = kept
 			}
 		}
+		normalized = append(normalized, raw)
 	}
+	messages = normalized
+	if len(messages) == 0 {
+		return nil, errors.New("WorkBuddy requires at least one chat message")
+	}
+	request["messages"] = messages
 	// 国际版要求第一条消息为 system（11128）；保留已有指令及其顺序。
 	if len(messages) > 0 {
 		first, _ := messages[0].(map[string]any)
@@ -150,6 +190,69 @@ func workBuddyChatBody(body []byte) ([]byte, error) {
 		}
 	}
 	return json.Marshal(request)
+}
+
+// Map WB business codes without echoing raw provider payloads or prompt text.
+func normalizeWorkBuddyBadRequest(resp *http.Response) {
+	if resp.Body == nil {
+		return
+	}
+	const maxSize = 64 << 10
+	original := resp.Body
+	raw, err := io.ReadAll(io.LimitReader(original, maxSize+1))
+	if err != nil || len(raw) > maxSize {
+		resp.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.MultiReader(bytes.NewReader(raw), original), original}
+		return
+	}
+	_ = original.Close()
+	resp.Body = io.NopCloser(bytes.NewReader(raw))
+	code := gjson.GetBytes(raw, "code").Int()
+	if code == 0 {
+		code = gjson.GetBytes(raw, "error.code").Int()
+	}
+	if resp.StatusCode == http.StatusForbidden {
+		// These are request-level rejections, not a reason to rotate credentials.
+		// Keep all other 403s on the standard account error path.
+		if code != 11128 && code != 11140 {
+			return
+		}
+		resp.StatusCode = http.StatusBadRequest
+		resp.Status = "400 Bad Request"
+	}
+	var hint string
+	switch code {
+	case 11101:
+		hint = "Invalid chat parameters. Check message content types and tool definitions."
+	case 11115:
+		hint = "Prompt is too long. Shorten the conversation or start a new chat."
+	case 11128:
+		hint = "WorkBuddy rejected this channel. Use a provider-approved integration."
+	case 11140:
+		hint = "WorkBuddy rejected the request under its content policy."
+	case 11135:
+		hint = "Invalid image data. Remove or replace the image."
+	default:
+		if extractUpstreamErrorMessage(raw) != "" {
+			return
+		}
+		hint = "Chat request rejected. Check the selected model and request format."
+	}
+	label := "WorkBuddy HTTP 400"
+	if code > 0 {
+		label = fmt.Sprintf("WorkBuddy %d", code)
+	}
+	data, _ := json.Marshal(map[string]any{"error": map[string]string{
+		"type": "invalid_request_error", "message": label + ": " + hint,
+	}})
+	resp.Body = io.NopCloser(bytes.NewReader(data))
+	resp.ContentLength = int64(len(data))
+	resp.Header.Del("Content-Length")
+	if resp.Header != nil {
+		resp.Header.Set("Content-Type", "application/json")
+	}
 }
 
 // 将 /v3/config 的目录转换为通用同步器识别的结构，不保存其他账号配置。

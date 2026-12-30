@@ -123,6 +123,69 @@ func TestWorkBuddyCatalog(t *testing.T) {
 	require.Empty(t, a.GetOpenAIBaseURL())
 }
 
+func TestWorkBuddyDSH(t *testing.T) {
+	raw := []byte(`{"messages":[{"role":"user","content":"hi"},{"role":"assistant","reasoning_content":"prior","tool_calls":[{"id":"x"}]}],"tools":[{"type":"function","function":{"name":"read","parameters":{"required":"path","properties":{"path":{"type":"string"}}}}}],"tool_choice":{"type":"function","function":{"name":"read"}}}`)
+	body, err := prepareWorkBuddyChat(raw, true)
+	require.NoError(t, err)
+	require.Equal(t, "read", gjson.GetBytes(body, "tool_choice").String())
+	require.Equal(t, "prior", gjson.GetBytes(body, "messages.2.reasoning").String())
+	require.Equal(t, "path", gjson.GetBytes(body, "tools.0.function.parameters.required.0").String())
+	normal, err := workBuddyChatBody(raw)
+	require.NoError(t, err)
+	require.Equal(t, "required", gjson.GetBytes(normal, "tool_choice").String())
+	body, err = prepareWorkBuddyChat([]byte(`{"messages":[{"role":"user","content":"ok"}],"tool_choice":"none","tools":[{}]}`), true)
+	require.NoError(t, err)
+	require.False(t, gjson.GetBytes(body, "tools").Exists())
+}
+
+func TestWorkBuddyReplayReasoning(t *testing.T) {
+	body, err := workBuddyChatBody([]byte(`{"messages":[
+		{"role":"user","content":"hello"},
+		{"role":"assistant","content":[{"type":"reasoning_text","text":"private"}]},
+		{"role":"assistant","content":[{"type":"reasoning","text":"private"},{"type":"output_text","text":"ok"}]},
+		{"role":"assistant","content":[{"type":"thinking","text":"private"}],"tool_calls":[{"id":"call1"}]},
+		{"role":"tool","tool_call_id":"call1","content":"result"},
+		{"role":"user","content":[{"type":"input_text","text":"next"},{"type":"input_image","image_url":"https://example.org/image"}]}
+	]}`))
+	require.NoError(t, err)
+	require.NotContains(t, string(body), "private")
+	require.Equal(t, "ok", gjson.GetBytes(body, "messages.2.content.0.text").String())
+	require.Equal(t, "call1", gjson.GetBytes(body, "messages.3.tool_calls.0.id").String())
+	require.Equal(t, "result", gjson.GetBytes(body, "messages.4.content").String())
+	require.Equal(t, "text", gjson.GetBytes(body, "messages.5.content.0.type").String())
+	require.Equal(t, "https://example.org/image", gjson.GetBytes(body, "messages.5.content.1.image_url.url").String())
+}
+
+func TestWorkBuddyDSHChannelRejection(t *testing.T) {
+	for _, raw := range []string{`{"code":"11128"}`, `{"error":{"code":11128}}`} {
+		resp := &http.Response{StatusCode: 403, Body: io.NopCloser(strings.NewReader(raw))}
+		normalizeWorkBuddyBadRequest(resp)
+		require.Equal(t, 400, resp.StatusCode)
+		data, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		require.Contains(t, extractUpstreamErrorMessage(data), "rejected this channel")
+	}
+	raw := `{"code":401,"request_id":"11128"}`
+	resp := &http.Response{StatusCode: 403, Body: io.NopCloser(strings.NewReader(raw))}
+	normalizeWorkBuddyBadRequest(resp)
+	require.Equal(t, 403, resp.StatusCode)
+	data, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.Equal(t, raw, string(data))
+}
+
+func TestWorkBuddyBadRequestDetails(t *testing.T) {
+	for _, code := range []int{11101, 11115, 11128, 11135} {
+		raw := fmt.Sprintf(`{"code":%d,"msg":"sensitive"}`, code)
+		resp := &http.Response{Body: io.NopCloser(strings.NewReader(raw))}
+		normalizeWorkBuddyBadRequest(resp)
+		data, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		require.Contains(t, extractUpstreamErrorMessage(data), fmt.Sprintf("WorkBuddy %d", code))
+		require.NotContains(t, string(data), "sensitive")
+	}
+}
+
 func TestWorkBuddyToolCalls(t *testing.T) {
 	body, err := workBuddyChatBody([]byte(`{"messages":[{"role":"developer","content":"instructions"},{"role":"user","content":[{"type":"image_url","image_url":"https://example.org/image"}]}],"tools":[{"function":{"name":"a"}},{"function":{"name":"b"}}],"tool_choice":{"type":"function","function":{"name":"b"}}}`))
 	require.NoError(t, err)

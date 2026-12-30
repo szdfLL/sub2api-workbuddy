@@ -14,10 +14,12 @@ curl "$BASE_URL/v1/models" -H "Authorization: Bearer $KEY"
 ```sh
 curl "$BASE_URL/v1/chat/completions" \
   -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
-  -d '{"model":"WB_DeepSeek","messages":[{"role":"user","content":"你好"}]}'
+  -d '{"model":"WB_DeepSeek_cn","messages":[{"role":"user","content":"你好"}]}'
 ```
 
-来源前缀区分平台，不区分同平台账号。同平台同名模型共用调度池。网关将前缀别名还原为账号公开模型名，再执行账号映射。模型仍需使用平台支持的接口；一个 Key 不表示所有能力都能走 Chat Completions。图片等单独受控的能力需要相应的分组权限。计费使用通用分组自身的规则，不继承来源分组的倍率与权限。
+WorkBuddy 按区域分池：国内版使用 `WB_DeepSeek_cn`，国际版使用 `WB_DeepSeek_gl`。升级后请重新扫描，勾选需要的区域并保存，再更新客户端模型名。只有可调度的区域会出现在候选列表。
+
+其他平台以来源前缀区分，同平台同名模型共用调度池。网关将别名还原为账号公开模型名，再执行账号映射。模型仍需使用平台支持的接口；一个 Key 不表示所有能力都能走 Chat Completions。图片等单独受控的能力需要相应的分组权限。计费使用通用分组自身的规则，不继承来源分组的倍率与权限。
 
 ## 维护和权限
 

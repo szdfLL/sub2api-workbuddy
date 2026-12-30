@@ -54,6 +54,38 @@ func universalDefaults(platform string) []string {
 	}
 }
 
+func workBuddyRegionSuffix(a *Account) string {
+	switch a.GetCredential("account_mode") {
+	case "", "cn":
+		return "_cn"
+	case "global":
+		return "_gl"
+	default:
+		return ""
+	}
+}
+
+// Route aliases are resolved before scheduling. Check the original public
+// name against the resolved mapping key, not the vendor's model ID.
+func matchesWorkBuddyRegion(ctx context.Context, a *Account) bool {
+	if a == nil || a.Platform != PlatformWorkBuddy {
+		return true
+	}
+	public, ok := RequestedPublicModelFromContext(ctx)
+	if !ok || !strings.HasPrefix(public, "WB_") {
+		return true
+	}
+	model, ok := ResolvedUpstreamModelFromContext(ctx)
+	if !ok {
+		return true
+	}
+	base := "WB_" + model
+	if public != base+"_cn" && public != base+"_gl" {
+		return true
+	}
+	return public == base+workBuddyRegionSuffix(a)
+}
+
 func universalCandidates(accounts []Account) ([]UniversalModel, int) {
 	rows := map[string]*UniversalModel{}
 	unknown := 0
@@ -62,6 +94,14 @@ func universalCandidates(accounts []Account) ([]UniversalModel, int) {
 		prefix := universalPrefixes[a.Platform]
 		if prefix == "" || !domain.IsConcretePlatform(a.Platform) || !a.IsSchedulable() || a.IsCredentialShadow() || a.IsSyntheticUITest() {
 			continue
+		}
+		suffix := ""
+		if a.Platform == PlatformWorkBuddy {
+			suffix = workBuddyRegionSuffix(a)
+			if suffix == "" {
+				unknown++
+				continue
+			}
 		}
 		ids := map[string]bool{}
 		wildcard := false
@@ -91,7 +131,7 @@ func universalCandidates(accounts []Account) ([]UniversalModel, int) {
 		found := false
 		for k := range ids {
 			k = strings.TrimSpace(k)
-			alias := prefix + "_" + k
+			alias := prefix + "_" + k + suffix
 			if k == "" || len(alias) > 200 || strings.ContainsAny(k, "*\r\n\x00") || !a.IsModelSupported(k) {
 				continue
 			}
