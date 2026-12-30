@@ -154,6 +154,9 @@ func workBuddyChatBody(body []byte) ([]byte, error) {
 
 // 将 /v3/config 的目录转换为通用同步器识别的结构，不保存其他账号配置。
 func workBuddyModelCatalog(body []byte) ([]byte, error) {
+	if !gjson.ValidBytes(body) {
+		return nil, errors.New("invalid WorkBuddy JSON")
+	}
 	entries := gjson.GetBytes(body, "data.models")
 	if !entries.IsArray() {
 		entries = gjson.GetBytes(body, "models")

@@ -895,6 +895,9 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     expect(wrapper.get('[data-testid="wb-open"]').attributes('href')).toBe('https://www.workbuddy.cn/login')
     await vi.advanceTimersByTimeAsync(6000)
     expect(wrapper.text()).toContain('Alex')
+    expect(wrapper.getComponent(ModelWhitelistSelectorStub).props('syncCredentials')).toMatchObject({
+      workbuddy_login_ticket: 'ticket', api_key: '', account_mode: 'cn', workbuddy_uid: '123'
+    })
     await wrapper.get('[data-testid="workbuddy-auto-refresh"]').setValue(true)
     await wrapper.get('form#create-account-form').trigger('submit.prevent')
     await flushPromises()

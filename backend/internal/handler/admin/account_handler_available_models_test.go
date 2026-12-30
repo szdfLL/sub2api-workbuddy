@@ -444,6 +444,47 @@ func TestAccountHandlerSyncUpstreamModels_ConfigErrorReturnsBadRequest(t *testin
 	require.Contains(t, rec.Body.String(), "No OpenAI API key is available")
 }
 
+func TestAccountHandlerSyncUpstreamModelsWorkBuddy(t *testing.T) {
+	svc := &availableModelsAdminService{stubAdminService: newStubAdminService(), account: service.Account{
+		ID: 48, Platform: service.PlatformWorkBuddy, Type: service.AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "test-token", "account_mode": "global"},
+	}}
+	resp := func(status int, data string) *http.Response {
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(data))}
+	}
+	const saved = "/api/v1/admin/accounts/48/models/sync-upstream"
+	const preview = "/api/v1/admin/accounts/models/sync-upstream-preview"
+	for _, path := range []string{saved, preview} {
+		call := func(responses ...*http.Response) *httptest.ResponseRecorder {
+			up := &syncUpstreamHTTPUpstream{responses: responses, resp: resp(400, "unexpected")}
+			router := setupSyncUpstreamModelsRouter(svc, up)
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"platform":"workbuddy","type":"apikey","account_mode":"cn","api_key":"test-token"}`))
+			req.Header.Set("Content-Type", "application/json")
+			router.ServeHTTP(rec, req)
+			require.Empty(t, up.responses)
+			return rec
+		}
+		for _, failure := range []*http.Response{resp(502, "Cloudflare"), resp(200, `{"data":`)} {
+			rec := call(failure, resp(200, `{"code":0,"data":{"models":[{"id":"real-wb-model"}]}}`))
+			require.Equal(t, 200, rec.Code, rec.Body.String())
+			require.Contains(t, rec.Body.String(), "real-wb-model")
+		}
+		rec := call(resp(520, "sensitive"), resp(520, "sensitive"))
+		require.Equal(t, 424, rec.Code)
+		require.Contains(t, rec.Body.String(), "HTTP 520")
+		require.NotContains(t, rec.Body.String(), "sensitive")
+		require.NotContains(t, rec.Body.String(), "test-token")
+		rec = call(resp(401, "expired"))
+		require.Equal(t, 424, rec.Code)
+		require.Contains(t, rec.Body.String(), "HTTP 401")
+		rec = call(resp(200, `{"code":12153,"msg":"sensitive"}`))
+		require.Equal(t, 424, rec.Code)
+		require.Contains(t, rec.Body.String(), "12153")
+		require.NotContains(t, rec.Body.String(), "sensitive")
+	}
+}
+
 func TestAccountHandlerSyncUpstreamModelsReturnsCapabilityMetadata(t *testing.T) {
 	svc := &availableModelsAdminService{
 		stubAdminService: newStubAdminService(),

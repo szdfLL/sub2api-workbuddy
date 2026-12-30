@@ -5026,7 +5026,8 @@ const upstreamGroupSource = computed(() => {
 })
 
 const syncPreviewCredentials = computed(() => {
-  if (!apiKeyValue.value) return undefined
+  const ticket = form.platform === 'workbuddy' ? workBuddyTasks.value.login?.session_id : undefined
+  if (!apiKeyValue.value && !ticket) return undefined
   const modelMapping = buildModelMappingObject(
     modelRestrictionMode.value,
     allowedModels.value,
@@ -5036,8 +5037,10 @@ const syncPreviewCredentials = computed(() => {
     platform: form.platform,
     type: form.type,
     base_url: previewBaseUrl.value || undefined,
-    api_key: apiKeyValue.value,
-    ...(form.platform === 'workbuddy' ? workBuddyCredentials.value : {}),
+    api_key: ticket ? '' : apiKeyValue.value,
+    ...(form.platform === 'workbuddy' ? {
+      ...workBuddyCredentials.value, proxy_id: form.proxy_id, workbuddy_login_ticket: ticket
+    } : {}),
     ...(modelMapping ? { model_mapping: modelMapping } : {})
   }
 })

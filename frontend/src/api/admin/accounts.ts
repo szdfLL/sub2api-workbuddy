@@ -647,6 +647,8 @@ export async function syncUpstreamModels(id: number): Promise<SyncUpstreamModels
 export interface SyncUpstreamPreviewParams {
   platform: string
   type: string
+  workbuddy_login_ticket?: string
+  proxy_id?: number | null
   account_mode?: string
   workbuddy_uid?: string
   workbuddy_enterprise_id?: string

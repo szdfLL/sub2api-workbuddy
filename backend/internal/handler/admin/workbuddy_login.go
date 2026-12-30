@@ -8,6 +8,20 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func (h *AccountHandler) prepareWorkBuddyPreview(c *gin.Context, account *service.Account, ticket, region string) bool {
+	subject, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok || h.workBuddyLogin == nil || account.Platform != service.PlatformWorkBuddy {
+		response.BadRequest(c, "Invalid WorkBuddy preview")
+		return false
+	}
+	account.Credentials["account_mode"] = region
+	if err := h.workBuddyLogin.PrepareWorkBuddyPreview(c.Request.Context(), subject.UserID, ticket, account); err != nil {
+		response.ErrorFrom(c, err)
+		return false
+	}
+	return true
+}
+
 func (h *AccountHandler) SetWorkBuddyLogin(provider *CNProviderHandler) {
 	if provider != nil {
 		h.workBuddyLogin = provider.quotaService

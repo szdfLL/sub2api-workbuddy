@@ -3156,6 +3156,15 @@ func antigravityAccountTestModels(rawMapping any) []antigravity.ClaudeModel {
 	return models
 }
 
+// An upstream catalog failure is not an outage of this admin API. A gateway
+// status may be replaced by the site's CDN, hiding the actionable message.
+func workBuddySyncFailure(c *gin.Context, account *service.Account, failure *service.UpstreamModelSyncError) {
+	slog.Warn("sync_upstream_models_failed", "platform", account.Platform, "account_id", account.ID,
+		"region", account.GetCredential("account_mode"), "using_proxy", account.ProxyID != nil,
+		"upstream_status", failure.StatusCode, "reason", failure.SafeMessage())
+	response.Error(c, http.StatusFailedDependency, failure.SafeMessage())
+}
+
 // SyncUpstreamModels handles syncing live supported models from an account's upstream.
 // POST /api/v1/admin/accounts/:id/models/sync-upstream
 func (h *AccountHandler) SyncUpstreamModels(c *gin.Context) {
@@ -3186,6 +3195,10 @@ func (h *AccountHandler) SyncUpstreamModels(c *gin.Context) {
 			case service.UpstreamModelSyncErrorInternal:
 				response.InternalError(c, syncErr.SafeMessage())
 			default:
+				if account.Platform == service.PlatformWorkBuddy {
+					workBuddySyncFailure(c, account, syncErr)
+					return
+				}
 				slog.Warn("sync_upstream_models_failed", "account_id", accountID, "kind", syncErr.Kind)
 				response.Error(c, http.StatusBadGateway, syncErr.SafeMessage())
 			}
@@ -3212,10 +3225,12 @@ func (h *AccountHandler) SyncUpstreamModelsPreview(c *gin.Context) {
 		AccountMode           string            `json:"account_mode"`
 		WorkBuddyUID          string            `json:"workbuddy_uid"`
 		WorkBuddyEnterpriseID string            `json:"workbuddy_enterprise_id"`
+		WorkBuddyLoginTicket  string            `json:"workbuddy_login_ticket"`
+		ProxyID               *int64            `json:"proxy_id"`
 		Platform              string            `json:"platform" binding:"required"`
 		Type                  string            `json:"type" binding:"required"`
 		BaseURL               string            `json:"base_url"`
-		APIKey                string            `json:"api_key" binding:"required"`
+		APIKey                string            `json:"api_key" binding:"required_without=WorkBuddyLoginTicket"`
 		ModelMapping          map[string]string `json:"model_mapping"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -3236,10 +3251,22 @@ func (h *AccountHandler) SyncUpstreamModelsPreview(c *gin.Context) {
 			"model_mapping": modelMapping,
 		},
 	}
-	if req.Platform == service.PlatformWorkBuddy {
+	if req.WorkBuddyLoginTicket != "" {
+		if !h.prepareWorkBuddyPreview(c, tempAccount, req.WorkBuddyLoginTicket, req.AccountMode) {
+			return
+		}
+	} else if req.Platform == service.PlatformWorkBuddy {
 		tempAccount.Credentials["account_mode"] = req.AccountMode
 		tempAccount.Credentials["workbuddy_uid"] = req.WorkBuddyUID
 		tempAccount.Credentials["workbuddy_enterprise_id"] = req.WorkBuddyEnterpriseID
+		if req.ProxyID != nil && *req.ProxyID > 0 {
+			proxy, err := h.adminService.GetProxy(c.Request.Context(), *req.ProxyID)
+			if err != nil || proxy == nil || proxy.ID != *req.ProxyID {
+				response.BadRequest(c, "WorkBuddy: configured proxy unavailable")
+				return
+			}
+			tempAccount.ProxyID, tempAccount.Proxy = req.ProxyID, proxy
+		}
 	}
 
 	if h.accountTestService == nil {
@@ -3257,6 +3284,10 @@ func (h *AccountHandler) SyncUpstreamModelsPreview(c *gin.Context) {
 			case service.UpstreamModelSyncErrorInternal:
 				response.InternalError(c, syncErr.SafeMessage())
 			default:
+				if req.Platform == service.PlatformWorkBuddy {
+					workBuddySyncFailure(c, tempAccount, syncErr)
+					return
+				}
 				slog.Warn("sync_upstream_models_preview_failed", "platform", req.Platform, "kind", syncErr.Kind)
 				response.Error(c, http.StatusBadGateway, syncErr.SafeMessage())
 			}

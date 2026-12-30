@@ -236,6 +236,10 @@ func (s *AccountTestService) SyncUpstreamModelCatalog(ctx context.Context, accou
 	}
 	liveListAvailable := err == nil
 	if err != nil {
+		if account != nil && account.Platform == PlatformWorkBuddy {
+			// A configured mapping is not proof of access to a WorkBuddy model.
+			return nil, err
+		}
 		configuredModels := configuredUpstreamModelsForCapabilitySync(account)
 		if !upstreamModelListEndpointUnsupported(err) || len(configuredModels) == 0 {
 			s.keepGrokCatalogFailure(ctx, account, grokObservation)
@@ -289,7 +293,8 @@ func (s *AccountTestService) SyncUpstreamModelCatalog(ctx context.Context, accou
 	capabilityIDs := capabilitySyncModelIDs(enrichIDs)
 
 	source := "upstream"
-	if upstreamCatalogNeedsRegistry(capabilityIDs, catalog.Metadata) {
+	// WorkBuddy returns a per-account catalog. Do not block it on the public models.dev registry.
+	if (account == nil || account.Platform != PlatformWorkBuddy) && upstreamCatalogNeedsRegistry(capabilityIDs, catalog.Metadata) {
 		if registryMetadata, registryErr := s.fetchModelsDevMetadata(ctx, account, enrichIDs); registryErr == nil {
 			for modelID, fallback := range registryMetadata {
 				current := catalog.Metadata[modelID]
@@ -832,16 +837,14 @@ func (s *AccountTestService) fetchUpstreamModelListRequest(ctx context.Context, 
 		return nil, nil, nil, err
 	}
 
-	body, err := s.readUpstreamModelsResponse(req, account)
+	var body []byte
+	if account.Platform == PlatformWorkBuddy {
+		body, err = s.readWorkBuddyCatalog(req, account)
+	} else {
+		body, err = s.readUpstreamModelsResponse(req, account)
+	}
 	if err != nil {
 		return nil, nil, req, err
-	}
-
-	if account.Platform == PlatformWorkBuddy {
-		body, err = workBuddyModelCatalog(body)
-		if err != nil {
-			return nil, nil, req, newUpstreamModelSyncUpstreamError("Invalid WorkBuddy model catalog", err)
-		}
 	}
 	extractModels := extractUpstreamModelIDs
 	if account.IsGrok() {
@@ -1242,6 +1245,9 @@ func buildOpenAIAPIKeyModelsRequest(ctx context.Context, account *Account, valid
 	// 协议感知：Anthropic 协议账号的凭证 base_url 指向 /anthropic 端点，模型
 	// 列表同步需使用 OpenAI 格式 base（供应商 × 模式默认）。
 	baseURL := account.GetOpenAIFormatBaseURL()
+	if account.Platform == PlatformWorkBuddy {
+		baseURL = account.workBuddyBaseURL()
+	}
 	if strings.TrimSpace(baseURL) == "" {
 		if account.IsMultiProtocolAPIKey() {
 			return nil, newUpstreamModelSyncConfigError("No OpenAI base URL is configured for this account", nil)
@@ -1255,6 +1261,10 @@ func buildOpenAIAPIKeyModelsRequest(ctx context.Context, account *Account, valid
 
 	modelsURL := buildOpenAIModelsURL(normalizedBaseURL)
 	if account.Platform == PlatformWorkBuddy {
+		if err := account.validateWorkBuddy(); err != nil {
+			return nil, newUpstreamModelSyncConfigError("Invalid WorkBuddy account credentials or region", err)
+		}
+		ctx = WithHTTPUpstreamRedirectsDisabled(ctx)
 		modelsURL = strings.TrimSuffix(normalizedBaseURL, "/v2") + "/v3/config"
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, modelsURL, nil)
@@ -1265,6 +1275,9 @@ func buildOpenAIAPIKeyModelsRequest(ctx context.Context, account *Account, valid
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	if account.Platform == PlatformWorkBuddy {
 		account.applyWorkBuddyHeaders(req, nil, nil)
+		req.Close = true
+		req.Header.Set("Accept", "application/json, text/plain, */*")
+		req.Header.Set("User-Agent", "Sub2API/1.0 (WorkBuddy catalog)")
 	}
 	// 账号级请求头覆写：模型列表探测与真实转发保持一致的最终头
 	account.ApplyHeaderOverrides(withoutHeaderOverrideRequestScope(req.Context()), req.Header)

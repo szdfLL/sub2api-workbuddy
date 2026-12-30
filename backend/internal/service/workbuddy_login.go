@@ -233,6 +233,28 @@ func (s *CNProviderQuotaService) workBuddyLogin(ctx context.Context, owner int64
 	return out, err
 }
 
+// Preview a new admin account without consuming its single-use save ticket.
+// The destination, identity and proxy come from the verified session only.
+func (s *CNProviderQuotaService) PrepareWorkBuddyPreview(ctx context.Context, owner int64, id string, account *Account) error {
+	if account == nil || account.Platform != PlatformWorkBuddy || account.Type != AccountTypeAPIKey || account.Credentials == nil {
+		return errWBSession
+	}
+	return s.wbLoginSession(ctx, owner, id, func(session *wbLoginSession) error {
+		if session.Contribution || session.Input.AccountID != 0 || session.UID == "" || session.Input.Region != account.GetCredential("account_mode") {
+			return errWBSession
+		}
+		client, err := s.wbLoginClient(ctx, session.Input)
+		if err != nil {
+			return err
+		}
+		account.ProxyID, account.Proxy = client.account.ProxyID, client.account.Proxy
+		account.Credentials["api_key"] = session.Access
+		account.Credentials["workbuddy_uid"] = session.UID
+		account.Credentials["workbuddy_enterprise_id"] = session.Enterprise
+		return nil
+	})
+}
+
 func (s *CNProviderQuotaService) BindWorkBuddyLogin(ctx context.Context, owner, accountID int64, id string, credentials map[string]any) error {
 	return s.wbLoginSession(ctx, owner, id, func(session *wbLoginSession) error {
 		if session.Contribution || session.UID == "" || session.Input.AccountID != accountID || session.Input.Region != credentials["account_mode"] {

@@ -118,6 +118,12 @@ func TestWorkBuddyWebLogin(t *testing.T) {
 			}
 			require.Equal(t, 2, m.polls)
 			require.Equal(t, 2, m.profiles)
+			preview := &Account{Platform: PlatformWorkBuddy, Type: AccountTypeAPIKey, Credentials: map[string]any{"account_mode": region}}
+			require.Error(t, s.PrepareWorkBuddyPreview(ctx, 8, in.ID, preview))
+			require.NoError(t, s.PrepareWorkBuddyPreview(ctx, 7, in.ID, preview))
+			require.Equal(t, "test-access", preview.GetCredential("api_key"))
+			require.Equal(t, "42", preview.GetCredential("workbuddy_uid"))
+			require.Empty(t, preview.GetCredential("refresh_token"))
 			require.Error(t, s.BindWorkBuddyLogin(ctx, 7, 99, in.ID, creds))
 			require.Error(t, s.BindWorkBuddyLogin(ctx, 7, 0, in.ID, map[string]any{"account_mode": "other"}))
 			require.NoError(t, s.BindWorkBuddyLogin(ctx, 7, 0, in.ID, creds))

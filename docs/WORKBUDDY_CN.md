@@ -62,6 +62,16 @@ curl -N "$SUB2API_URL/v1/chat/completions" \
 
 也可使用 `POST /v1/messages` 和 `POST /v1/responses`。三种入口都通过上游 `POST /v2/chat/completions` 转发，非流式请求由网关合并 SSE。模型同步使用 `GET /v3/config`。工具、图片和推理能力取决于实际模型。
 
+## 排查模型同步失败
+
+新增账号预览和已保存账号同步都请求对应区域的 `GET /v3/config`，不会拿预设模型冒充账号可用模型。网页授权预览使用当前管理员的临时会话，不消耗保存票据。手动填写令牌时预览使用表单选定的代理。
+
+网络中断、响应截断和部分临时 HTTP 错误最多重试一次，每次最多 9 秒；不会跨区或绕过账号代理。模型 ID 同步成功但提示能力信息不完整时，先检查白名单并保存，再测试具体模型。
+
+1. 按同步时间查看应用日志中的 `sync_upstream_models_failed`，核对 `region`、`using_proxy`、`upstream_status` 和 `reason`。不要分享请求体、令牌、Cookie 或登录票据。
+2. 管理接口返回 HTTP 424 表示应用执行了同步，但上游目录未能获取；看消息里的实际 HTTP 状态或业务码。401/403 先核对授权、区域和权限，429 稍后再试。上游状态 0 表示未记录到非成功的 HTTP 状态，请结合错误原因判断。
+3. 浏览器仍显示 Cloudflare 错误页时，记录 Network 中的状态码、时间和 Ray ID，与同一时间的应用及反代日志对照。若应用未收到请求，请检查站点入口与反代到应用的连接；不要仅凭该页面判定 WorkBuddy 账号失效。
+
 ## 管理 API 字段
 
 平台为 `workbuddy`，类型为 `apikey`。在 `credentials` 中用 `api_key` 保存 Access Token，`account_mode` 取 `cn`（默认）或 `global`，可选 `workbuddy_uid`、`workbuddy_enterprise_id`、`model_mapping`。上游协议固定为 `chat_completions`，域名由区域决定，不使用自定义 `base_url`。
