@@ -251,6 +251,22 @@ export default {
     },
 
     riskControl: {
+      record: {
+        title: '记录规则',
+        enabled: '启用风险用户请求记录',
+        hint: '仅记录已标记用户的新请求文本，默认脱敏。关闭不会删除已有记录。保存期限适用于历史记录，过期记录由定时任务删除，也可以手动清理。',
+        days: '保留天数',
+        max_kb: '单条上限 (KiB)',
+        list_limit: '展示条数',
+        description: '自定义规则说明（用户可见，最多 1000 字）',
+        preview: '密钥页预览',
+        cleanup: '清理过期记录',
+        confirm: '确定永久删除超出当前保存期限的记录？',
+        saved: '记录规则已保存',
+        cleaned: '过期记录已清理',
+        error: '操作失败，请检查权限和配置',
+        off: '当前已暂停记录。',
+      },
       engine: '审计引擎',
       activeEngine: '当前生效引擎：{engine}',
       engineUnavailable: '当前引擎没有可用 Key，API 审计不可用；失败请求按现有策略放行。',

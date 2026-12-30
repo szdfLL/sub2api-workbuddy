@@ -895,6 +895,9 @@ func (s *ContentModerationService) TestAPIKeys(ctx context.Context, input TestCo
 }
 
 func (s *ContentModerationService) Check(ctx context.Context, input ContentModerationCheckInput) (decision *ContentModerationDecision, err error) {
+	if s != nil {
+		s.recordRiskRequest(ctx, input)
+	}
 	allow := &ContentModerationDecision{Allowed: true, Action: ContentModerationActionAllow}
 	if s == nil || s.settingRepo == nil || s.repo == nil {
 		slog.Debug("content_moderation.skip_unavailable",
@@ -1766,6 +1769,11 @@ func (s *ContentModerationService) runCleanupOnce() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), contentModerationCleanupTimeout)
 	defer cancel()
+	if store, ok := s.repo.(riskReviewStore); ok {
+		if err := store.ExpireRiskRequests(ctx); err != nil {
+			slog.Warn("risk_review.cleanup_failed")
+		}
+	}
 	cfg, err := s.loadConfig(ctx)
 	if err != nil {
 		slog.Warn("content_moderation.cleanup_load_config_failed", "error", err)

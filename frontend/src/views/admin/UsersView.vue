@@ -290,7 +290,10 @@
           @sort="handleSort"
           @update:selected-keys="handleSelectedKeysUpdate"
         >
-          <template #cell-email="{ value }">
+          <template #cell-email="{ value, row }">
+            <button type="button" class="text-xs text-amber-600 hover:underline" @click.stop="reviewUser = row">
+              {{ t('admin.users.riskReview') }}
+            </button>
             <div class="flex items-center gap-2">
               <div
                 class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
@@ -672,6 +675,7 @@
       />
       </template>
     </TablePageLayout>
+    <RiskReview v-if="reviewUser" :key="reviewUser.id" :user="reviewUser" @close="reviewUser = null" />
 
     <!-- Action Menu (Teleported) -->
     <Teleport to="body">
@@ -802,6 +806,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import RiskReview from './RiskReview.vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -1043,6 +1048,7 @@ const columns = computed<Column[]>(() =>
 )
 
 const users = ref<AdminUser[]>([])
+const reviewUser = ref<{ id: number; email: string } | null>(null)
 const loading = ref(false)
 const searchQuery = ref('')
 const USER_SORT_STORAGE_KEY = 'admin-users-table-sort'

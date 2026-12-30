@@ -66,6 +66,9 @@ export default {
 
   // API Keys
   keys: {
+    riskNotice: 'To investigate abuse, the platform may retain flagged accounts’ request text for admin review for {days} days.',
+    riskFallback: 'The platform may record flagged accounts’ request text for admin review of abuse.',
+    riskOff: 'Recording of flagged user requests is paused.',
     title: 'API Keys',
     description: 'Manage your API keys and access tokens',
     searchPlaceholder: 'Search name or key...',
@@ -842,15 +845,9 @@ export default {
     wb: {
       title: 'Contribute a WorkBuddy account',
       points: 'Contribution points',
-      rule: 'Only contribute accounts you may share. This site stores credentials and can use the account quota for requests after admin activation. Each new UID per region earns one contribution point, separate from your balance.',
       retry: 'Could not load points. Retry',
       success: 'Account added. +1 contribution point.',
-      add: 'Add WorkBuddy account',
-      consent: 'I am authorized to share this account and consent to this site storing its credentials and using its quota for other users.',
-      submit: 'Confirm contribution',
-      close: 'Close',
-      authorized: 'Authorized. Verify the account',
-      waiting: 'Approve on the official site, then return and submit within 15 minutes.',
+      add: 'Authorize and share account quota',
       cancel: 'Cancel this authorization',
       duplicate: 'Already in the pool or previously rewarded. No additional point was awarded.',
       unknown: 'Some pool identities are unverified. Contact an administrator before retrying.',

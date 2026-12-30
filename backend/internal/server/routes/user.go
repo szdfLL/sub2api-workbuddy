@@ -30,6 +30,9 @@ func RegisterUserRoutes(
 		{
 			user.GET("/profile", h.User.GetProfile)
 			user.GET("/model-discount", h.User.MyModelDiscount)
+			if h.Admin != nil && h.Admin.ContentModeration != nil {
+				user.GET("/risk-notice", h.Admin.ContentModeration.RiskNotice)
+			}
 			user.GET("/workbuddy/contributions", h.User.WorkBuddyPoints)
 			user.POST("/workbuddy/login/:action", panelRateLimiter.Heavy(), h.User.WorkBuddyContributionLogin)
 			user.POST("/workbuddy/contributions", panelRateLimiter.Heavy(), h.User.ContributeWorkBuddy)

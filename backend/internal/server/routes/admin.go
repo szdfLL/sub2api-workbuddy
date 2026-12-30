@@ -172,6 +172,11 @@ func registerAdminComplianceRoutes(admin *gin.RouterGroup, h *handler.Handlers) 
 func registerContentModerationRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	risk := admin.Group("/risk-control")
 	{
+		risk.GET("/record-rules", h.Admin.ContentModeration.RiskRules)
+		risk.PUT("/record-rules", h.Admin.ContentModeration.RiskRules)
+		risk.POST("/record-rules/cleanup", h.Admin.ContentModeration.RiskRules)
+		risk.GET("/users/:id/review", h.Admin.ContentModeration.ReviewUser)
+		risk.PUT("/users/:id/review", h.Admin.ContentModeration.ReviewUser)
 		risk.GET("/config", h.Admin.ContentModeration.GetConfig)
 		risk.PUT("/config", h.Admin.ContentModeration.UpdateConfig)
 		risk.GET("/accounts/search", h.Admin.ContentModeration.SearchAccounts)

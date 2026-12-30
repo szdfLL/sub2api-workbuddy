@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -17,6 +18,69 @@ type ContentModerationHandler struct {
 
 func NewContentModerationHandler(svc *service.ContentModerationService) *ContentModerationHandler {
 	return &ContentModerationHandler{service: svc}
+}
+
+func (h *ContentModerationHandler) RiskNotice(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	rules, err := h.service.RiskRules(c.Request.Context(), nil, false)
+	if err != nil {
+		response.Error(c, 500, "Risk notice unavailable")
+		return
+	}
+	response.Success(c, gin.H{"enabled": rules.Enabled, "days": rules.Days, "description": rules.Description})
+}
+
+func (h *ContentModerationHandler) RiskRules(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	ctx := c.Request.Context()
+	if adminaccess.RestrictedFromContext(ctx) != nil {
+		response.Error(c, 403, "Full administrator required")
+		return
+	}
+	var update *service.RiskRules
+	if c.Request.Method == "PUT" {
+		update = new(service.RiskRules)
+		if err := c.ShouldBindJSON(update); err != nil || strings.ContainsRune(update.Description, 0) {
+			response.Error(c, 400, "Invalid recording rules")
+			return
+		}
+		update.Description = strings.TrimSpace(update.Description)
+	}
+	rules, err := h.service.RiskRules(ctx, update, c.Request.Method == "POST")
+	if err != nil {
+		response.Error(c, 500, "Recording rules unavailable")
+		return
+	}
+	response.Success(c, rules)
+}
+
+func (h *ContentModerationHandler) ReviewUser(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	ctx := c.Request.Context()
+	if adminaccess.RestrictedFromContext(ctx) != nil {
+		response.Error(c, 403, "Full administrator required")
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, 400, "Invalid user")
+		return
+	}
+	var body struct {
+		Marked *bool `json:"marked"`
+	}
+	if c.Request.Method == "PUT" {
+		if err := c.ShouldBindJSON(&body); err != nil || body.Marked == nil {
+			response.Error(c, 400, "Missing risk flag")
+			return
+		}
+	}
+	result, err := h.service.ReviewUser(ctx, id, body.Marked)
+	if err != nil {
+		response.Error(c, 500, "Risk review unavailable")
+		return
+	}
+	response.Success(c, result)
 }
 
 type contentModerationConfigRequest struct {

@@ -12,9 +12,10 @@ vi.mock('@/api/workbuddy', () => ({
 describe('WorkBuddyContributionCard', () => {
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
     vi.resetAllMocks()
   })
-  it.each(['success', 'duplicate'])('requires consent and reads server totals: %s', async outcome => {
+  it.each(['success', 'duplicate'])('automatically contributes after authorization and reads server totals: %s', async outcome => {
     vi.useFakeTimers()
     const success = outcome === 'success'
     vi.mocked(getContributionPoints).mockResolvedValueOnce(2).mockResolvedValueOnce(success ? 3 : 2)
@@ -23,18 +24,15 @@ describe('WorkBuddyContributionCard', () => {
       .mockResolvedValueOnce({ session_id: 'ticket', uid: '123', can_refresh: true })
     if (success) vi.mocked(contributeWorkBuddy).mockResolvedValueOnce(1)
     else vi.mocked(contributeWorkBuddy).mockRejectedValueOnce({ reason: 'WORKBUDDY_DUPLICATE' })
+    const replace = vi.fn()
+    vi.spyOn(window, 'open').mockReturnValue({ location: { replace } } as unknown as Window)
     const wrapper = mount(WorkBuddyContributionCard)
-    await wrapper.get('[data-testid="wb-add"]').trigger('click')
-    await wrapper.get('input[value="global"]').setValue()
-    await wrapper.get('[data-testid="wb-start"]').trigger('click')
+    await wrapper.get('[data-testid="wb-start-global"]').trigger('click')
     await flushPromises()
+    expect(replace).toHaveBeenCalledWith('https://www.workbuddy.ai/')
+    expect(contributeWorkBuddy).not.toHaveBeenCalled()
     expect(contributionLogin).toHaveBeenCalledWith('start', expect.objectContaining({ region: 'global' }))
     await vi.advanceTimersByTimeAsync(3000)
-    const submit = wrapper.get('[data-testid="wb-submit"]')
-    expect(submit.attributes('disabled')).toBeDefined()
-    expect(contributeWorkBuddy).not.toHaveBeenCalled()
-    await wrapper.get('input[type="checkbox"]').setValue(true)
-    await submit.trigger('click')
     await flushPromises()
     expect(contributeWorkBuddy).toHaveBeenCalledWith('ticket')
     expect(wrapper.text()).toContain('profile.wb.' + outcome)

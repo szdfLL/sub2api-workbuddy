@@ -66,6 +66,9 @@ export default {
 
   // API Keys
   keys: {
+    riskNotice: '为核实滥用风险，平台可能记录风险账号的请求文本，限管理员查看，保留 {days} 天。',
+    riskFallback: '平台可能记录风险账号的请求文本，供管理员核实滥用风险。',
+    riskOff: '当前已暂停风险用户请求记录。',
     title: 'API 密钥',
     description: '管理您的 API 密钥和访问令牌',
     searchPlaceholder: '搜索名称或Key...',
@@ -846,15 +849,9 @@ export default {
     wb: {
       title: '贡献 WorkBuddy 账号',
       points: '贡献积分',
-      rule: '仅提交有权共享的账号。网站将保管授权凭证，管理员启用后，站内请求会消耗该账号额度。同一区域的同一 UID 仅首次成功入池奖励 1 个贡献积分，积分不计入余额。',
       retry: '积分加载失败，点击重试',
       success: '账号已入池，贡献积分 +1。',
-      add: '添加 WorkBuddy 账号',
-      consent: '我有权共享此账号，并同意网站保存凭证、将其加入号池供其他用户使用。',
-      submit: '确认贡献',
-      close: '关闭',
-      authorized: '授权成功，请核对账号',
-      waiting: '在官方页面确认授权后返回，请在 15 分钟内提交。',
+      add: '网页授权并共享账号额度',
       cancel: '取消本次授权',
       duplicate: '账号已在号池中或已获得过奖励，未重复发放积分。',
       unknown: '号池中有身份尚未核实的账号，请联系管理员核实后再试。',

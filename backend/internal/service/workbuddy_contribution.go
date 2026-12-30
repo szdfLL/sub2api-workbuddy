@@ -55,7 +55,7 @@ func (s *CNProviderQuotaService) ContributeWorkBuddy(ctx context.Context, owner 
 		a := &Account{
 			Platform: PlatformWorkBuddy, Type: AccountTypeAPIKey, Credentials: creds,
 			Name: fmt.Sprintf("WB-%s · %s", region, session.UID), Concurrency: 1, Priority: 1,
-			Status: StatusActive, Schedulable: false,
+			Status: StatusActive, Schedulable: true,
 			Extra: map[string]any{"workbuddy_contributor_id": owner},
 		}
 		if a.validateWorkBuddy() != nil {

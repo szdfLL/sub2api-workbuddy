@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS risk_record_rules (
+    singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    days INTEGER NOT NULL DEFAULT 7 CHECK (days BETWEEN 1 AND 90),
+    max_kb INTEGER NOT NULL DEFAULT 16 CHECK (max_kb BETWEEN 1 AND 64),
+    list_limit INTEGER NOT NULL DEFAULT 100 CHECK (list_limit BETWEEN 1 AND 200),
+    description TEXT NOT NULL DEFAULT '' CHECK (char_length(description) <= 1000)
+);
+INSERT INTO risk_record_rules DEFAULT VALUES ON CONFLICT DO NOTHING;

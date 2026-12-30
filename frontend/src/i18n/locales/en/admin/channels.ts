@@ -251,6 +251,22 @@ export default {
      },
 
     riskControl: {
+      record: {
+        title: 'Recording rules',
+        enabled: 'Record requests from flagged users',
+        hint: 'Only new request text from flagged users is recorded, with automatic redaction. Disabling leaves existing records intact. Retention applies to existing records. Expired records are deleted on schedule or by manual cleanup.',
+        days: 'Retention (days)',
+        max_kb: 'Limit (KiB)',
+        list_limit: 'Display count',
+        description: 'Custom description (visible to users, up to 1000 characters)',
+        preview: 'Key page preview',
+        cleanup: 'Clear expired records',
+        confirm: 'Permanently delete records older than the saved retention period?',
+        saved: 'Rules saved',
+        cleaned: 'Expired records cleared',
+        error: 'Operation failed. Check permissions and settings.',
+        off: 'Recording is paused.',
+      },
       engine: 'Audit engine',
       activeEngine: 'Active engine: {engine}',
       engineUnavailable: 'No usable Key for the active engine. API auditing is unavailable; failed checks fail open under the existing policy.',

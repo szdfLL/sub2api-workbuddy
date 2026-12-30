@@ -494,6 +494,12 @@ export default {
 
     // Users Management
     users: {
+      riskReview: '风险核查',
+      riskScope: '记录范围为标记后该用户各密钥的新请求文本，展示最近 {days} 天内最新 {count} 条。解除后停止记录。',
+      markRisk: '标记为风险用户',
+      unmarkRisk: '解除风险标记',
+      riskError: '无法读取或更新风险记录',
+      riskEmpty: '暂无记录',
       title: '用户管理',
       description: '管理用户账户和权限',
       createUser: '创建用户',

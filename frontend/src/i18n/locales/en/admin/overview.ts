@@ -494,6 +494,12 @@ export default {
 
     // Users
     users: {
+      riskReview: 'Risk review',
+      riskScope: 'Review covers new request text across flagged user keys. Latest {count} entries within {days} days. Unflag to stop.',
+      markRisk: 'Flag user',
+      unmarkRisk: 'Remove flag',
+      riskError: 'Could not load or update review',
+      riskEmpty: 'No records',
       title: 'User Management',
       description: 'Manage users and their permissions',
       createUser: 'Create User',

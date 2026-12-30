@@ -67,7 +67,7 @@ func TestWorkBuddyContribute(t *testing.T) {
 			require.Equal(t, int64(7), repo.owner)
 			require.Equal(t, region, repo.record.GetCredential("account_mode"))
 			require.Equal(t, "42", repo.record.GetCredential("workbuddy_uid"))
-			require.False(t, repo.record.Schedulable)
+			require.True(t, repo.record.Schedulable)
 			other, err := s.ContributionLogin(ctx, 8, "start", region, "")
 			require.NoError(t, err)
 			_, err = s.ContributionLogin(ctx, 8, "poll", "", other.ID)

@@ -16,6 +16,9 @@
               <Icon name="refresh" size="sm" :class="statusLoading ? 'animate-spin' : ''" />
               {{ t('admin.riskControl.refreshStatus') }}
             </button>
+            <button type="button" class="btn btn-secondary" @click="showRecordRules = true">
+              {{ t('admin.riskControl.record.title') }}
+            </button>
             <button type="button" class="btn btn-primary inline-flex items-center gap-2" @click="openSettings">
               <Icon name="cog" size="sm" />
               {{ t('admin.riskControl.openSettings') }}
@@ -1186,6 +1189,7 @@
         </template>
       </BaseDialog>
     </div>
+    <RiskRecordRules v-if="showRecordRules" @close="showRecordRules = false" />
   </AppLayout>
 </template>
 
@@ -1194,6 +1198,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import RiskRecordRules from './RiskRecordRules.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Select from '@/components/common/Select.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -1270,6 +1275,7 @@ const riskThresholdDefaults: Record<string, number> = {
 }
 const riskThresholdCategories = Object.keys(riskThresholdDefaults)
 
+const showRecordRules = ref(false)
 const { t } = useI18n()
 const appStore = useAppStore()
 const defaultBlockMessage = () => t('admin.riskControl.defaultBlockMessage')
