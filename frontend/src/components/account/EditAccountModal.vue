@@ -44,6 +44,12 @@
       <div v-if="account.type === 'apikey'" class="space-y-4">
         <WorkBuddyFields
           v-if="account.platform === 'workbuddy'"
+          v-model:login="workBuddyTasks.login"
+          :active="show"
+          :region="editAccountMode"
+          :proxy-id="form.proxy_id"
+          :account-id="account.id"
+          @authorized="editApiKey = ''; workBuddyTasks.refreshToken = ''"
           v-model:uid="workBuddyUID"
           v-model:enterprise="workBuddyEnterprise"
         />
@@ -257,7 +263,7 @@
           </div>
           <p class="input-hint mt-2">{{ t('admin.accounts.cnProviders.zhipuTeam.hint') }}</p>
         </div>
-        <div>
+        <div v-if="account.platform !== 'workbuddy' || !workBuddyTasks.login">
           <label class="input-label">{{ account.platform === 'workbuddy' ? 'WorkBuddy Access Token' : t('admin.accounts.apiKey') }}</label>
           <input
             v-model="editApiKey"
@@ -285,7 +291,8 @@
 
         <WorkBuddyMaintenance
           v-if="account.platform === 'workbuddy'"
-          :has-token="account.credentials_status?.has_refresh_token && !editApiKey.trim() && !workBuddyRegionChanged"
+          :authorized="!!workBuddyTasks.login"
+          :has-token="workBuddyTasks.login?.can_refresh ?? (account.credentials_status?.has_refresh_token && !editApiKey.trim() && !workBuddyRegionChanged)"
           v-model:refresh-token="workBuddyTasks.refreshToken"
           v-model:remove-token="workBuddyTasks.removeToken"
           v-model:auto-refresh="workBuddyTasks.autoRefresh"
@@ -6229,7 +6236,9 @@ const handleSubmit = async () => {
       // 两者都无才报错。
       const hasExistingApiKey =
         props.account.credentials_status?.has_api_key ?? Boolean(currentCredentials.api_key)
-      if (editApiKey.value.trim()) {
+      if (props.account.platform === 'workbuddy' && workBuddyTasks.value.login) {
+        delete newCredentials.api_key
+      } else if (editApiKey.value.trim()) {
         newCredentials.api_key = editApiKey.value.trim()
       } else if (!hasExistingApiKey) {
         appStore.showError(t('admin.accounts.apiKeyIsRequired'))

@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-3 rounded-lg border border-gray-200 p-3 dark:border-dark-600">
-    <label class="input-label">
+    <label v-if="!authorized" class="input-label">
       Refresh Token
       <input
         v-model.trim="refreshToken"
@@ -11,7 +11,7 @@
         :placeholder="hasToken ? t('admin.accounts.leaveEmptyToKeep') : t('admin.accounts.workbuddy.optional')"
       />
     </label>
-    <label v-if="hasToken && !refreshToken" class="flex items-center gap-2 text-sm">
+    <label v-if="!authorized && hasToken && !refreshToken" class="flex items-center gap-2 text-sm">
       <input v-model="removeToken" type="checkbox" />
       {{ t('admin.accounts.workbuddy.remove') }}
     </label>
@@ -36,7 +36,7 @@ import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-const props = defineProps<{ hasToken?: boolean; enterprise: string }>()
+const props = defineProps<{ hasToken?: boolean; authorized?: boolean; enterprise: string }>()
 const refreshToken = defineModel<string>('refreshToken', { required: true })
 const removeToken = defineModel<boolean>('removeToken', { required: true })
 const autoRefresh = defineModel<boolean>('autoRefresh', { required: true })

@@ -656,6 +656,12 @@ export default {
       baseUrlHint: 'Leave default for official Anthropic API',
       apiKeyRequired: 'API Key *',
       workbuddy: {
+        start: 'Sign in with WorkBuddy',
+        open: 'Open the official authorization page ↗',
+        waiting: 'Approve in the new tab. Return here and save within 15 minutes.',
+        authorized: 'Authorized — verify the identity and save',
+        cancel: 'Cancel and use manual entry',
+        loginError: 'Authorization failed or expired. Check your region and try again.',
         cn: 'China · workbuddy.cn',
         global: 'Global · workbuddy.ai',
         uid: 'User UID (optional)',

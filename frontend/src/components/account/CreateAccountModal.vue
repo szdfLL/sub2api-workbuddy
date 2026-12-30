@@ -1652,6 +1652,11 @@
       <div v-if="form.type === 'apikey' && form.platform !== 'antigravity'" class="space-y-4">
         <WorkBuddyFields
           v-if="form.platform === 'workbuddy'"
+          v-model:login="workBuddyTasks.login"
+          :active="show"
+          :region="accountMode"
+          :proxy-id="form.proxy_id"
+          @authorized="apiKeyValue = ''; workBuddyTasks.refreshToken = ''"
           v-model:uid="workBuddyUID"
           v-model:enterprise="workBuddyEnterprise"
         />
@@ -1704,7 +1709,7 @@
           :platform="form.platform"
           :plan="currentOpenCodeOrCNMode()"
         />
-        <div>
+        <div v-if="form.platform !== 'workbuddy' || !workBuddyTasks.login">
           <label class="input-label">{{ form.platform === 'workbuddy' ? 'WorkBuddy Access Token *' : t('admin.accounts.apiKeyRequired') }}</label>
           <input
             v-model="apiKeyValue"
@@ -1717,6 +1722,8 @@
         </div>
         <WorkBuddyMaintenance
           v-if="form.platform === 'workbuddy'"
+          :authorized="!!workBuddyTasks.login"
+          :has-token="workBuddyTasks.login?.can_refresh"
           v-model:refresh-token="workBuddyTasks.refreshToken"
           v-model:remove-token="workBuddyTasks.removeToken"
           v-model:auto-refresh="workBuddyTasks.autoRefresh"
@@ -6618,7 +6625,7 @@ const handleSubmit = async () => {
   }
 
   // For apikey type, create directly
-  if (!apiKeyValue.value.trim()) {
+  if (!apiKeyValue.value.trim() && !(form.platform === 'workbuddy' && workBuddyTasks.value.login)) {
     appStore.showError(t('admin.accounts.pleaseEnterApiKey'))
     return
   }
@@ -6651,6 +6658,7 @@ const handleSubmit = async () => {
     credentials.account_mode = currentOpenCodeOrCNMode()
     if (form.platform === 'workbuddy') {
       Object.assign(credentials, workBuddyCredentials.value, workBuddyMaintenanceCredentials(workBuddyTasks.value, workBuddyEnterprise.value))
+      if (workBuddyTasks.value.login) delete credentials.api_key
     }
     if (form.platform === 'ollama_cloud' && ollamaAccountMode.value === 'ollama_credits') {
       // Ollama Cloud credits 模式需同时录入月度信用额度（USD）作为分母。

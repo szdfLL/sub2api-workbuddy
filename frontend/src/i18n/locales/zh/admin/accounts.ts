@@ -786,6 +786,12 @@ export default {
       baseUrlHint: '留空使用官方 Anthropic API',
       apiKeyRequired: 'API Key *',
       workbuddy: {
+        start: 'WorkBuddy 网页授权登录',
+        open: '打开 WorkBuddy 官方授权页 ↗',
+        waiting: '请在新标签页确认授权。此处会自动检测结果，请在 15 分钟内保存账号。',
+        authorized: '授权成功，请核对身份并保存账号',
+        cancel: '取消授权绑定，改为手动填写',
+        loginError: '授权失败或已过期，请核对区域并重新授权。',
         cn: '国内版 · workbuddy.cn',
         global: '国际版 · workbuddy.ai',
         uid: '用户 UID（可选）',

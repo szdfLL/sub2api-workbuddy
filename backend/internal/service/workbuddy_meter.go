@@ -23,10 +23,11 @@ const (
 )
 
 type workBuddyClient struct {
-	svc     *CNProviderQuotaService
-	account *Account
-	proxy   string
-	uid     string
+	svc        *CNProviderQuotaService
+	account    *Account
+	proxy      string
+	uid        string
+	loginState string
 }
 
 // 只访问按区域固定的官方路径。刷新凭证不经过自定义请求头，不记录响应原文。
@@ -40,7 +41,7 @@ func (b workBuddyClient) request(ctx context.Context, path string) (gjson.Result
 	defer cancel()
 	method := http.MethodPost
 	var body io.Reader = strings.NewReader("{}")
-	if path == "/v2/plugin/account" || path == "/v2/plugin/accounts" {
+	if path == "/v2/plugin/account" || path == "/v2/plugin/accounts" || path == wbPollPath || path == wbGlobalProfilePath {
 		method, body = http.MethodGet, nil
 	}
 	req, err := http.NewRequestWithContext(callCtx, method, target, body)
@@ -52,6 +53,9 @@ func (b workBuddyClient) request(ctx context.Context, path string) (gjson.Result
 		req.Header.Set("X-User-Id", b.uid)
 	}
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(a.GetCNAPIKey()))
+	if path == wbStartPath || path == wbPollPath || path == wbGlobalProfilePath {
+		b.loginHeaders(req)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	lang := "zh"
 	if a.workBuddyBaseURL() == workBuddyGlobalBase {
@@ -71,7 +75,7 @@ func (b workBuddyClient) request(ctx context.Context, path string) (gjson.Result
 		return gjson.Result{}, errors.New("WorkBuddy request failed")
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK && !(path == workBuddyClaimPath && resp.StatusCode == http.StatusBadRequest) {
+	if resp.StatusCode != http.StatusOK && !((path == workBuddyClaimPath || path == wbPollPath || b.loginState != "") && resp.StatusCode == http.StatusBadRequest) {
 		return gjson.Result{}, fmt.Errorf("WorkBuddy HTTP %d", resp.StatusCode)
 	}
 	raw, err := readUpstreamResponseBodyLimited(resp.Body, cnQuotaMaxBodyBytes)
@@ -80,6 +84,12 @@ func (b workBuddyClient) request(ctx context.Context, path string) (gjson.Result
 	}
 	result := gjson.ParseBytes(raw)
 	code := result.Get("code")
+	if (path == wbPollPath && code.Int() == 11217) || (b.loginState != "" && (path == wbGlobalProfilePath || path == "/v2/plugin/account") && code.Int() == 12151) {
+		return gjson.Result{}, errWBWaiting
+	}
+	if resp.StatusCode != http.StatusOK && path != workBuddyClaimPath {
+		return gjson.Result{}, fmt.Errorf("WorkBuddy HTTP %d", resp.StatusCode)
+	}
 	if path == workBuddyClaimPath {
 		switch code.Int() {
 		case 1001:

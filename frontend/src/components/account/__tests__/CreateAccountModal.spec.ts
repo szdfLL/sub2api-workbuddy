@@ -1,6 +1,9 @@
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { workBuddyLogin } from '@/api/admin/cnProviders'
+
+vi.mock('@/api/admin/cnProviders', () => ({ workBuddyLogin: vi.fn() }))
 import {
   BUILTIN_PLATFORM_CATALOG,
   resetPlatformCatalog,
@@ -875,6 +878,30 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     expect(labels('platform-row-aggregators')).toEqual(['OpenCode', 'Command Code', 'Cline', 'WorkBuddy', 'Ollama'])
     // Ollama Cloud 有专属表单（双额度模式），不得再由平台清单生成一个通用按钮。
     expect(wrapper.find('[data-testid="platform-button-ollama_cloud"]').exists()).toBe(false)
+  })
+
+  it('binds the approved WorkBuddy login without exposing tokens', async () => {
+    vi.useFakeTimers()
+    const api = vi.mocked(workBuddyLogin)
+    api.mockReset()
+      .mockResolvedValueOnce({ session_id: 'ticket', auth_url: 'https://www.workbuddy.cn/login', can_refresh: false })
+      .mockResolvedValueOnce({ session_id: 'ticket', can_refresh: false })
+      .mockResolvedValueOnce({ session_id: 'ticket', uid: '123', nickname: 'Alex', can_refresh: true })
+    const wrapper = mountModal()
+    await wrapper.get('[data-testid="platform-button-workbuddy"]').trigger('click')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('wb')
+    await wrapper.get('[data-testid="wb-start"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="wb-open"]').attributes('href')).toBe('https://www.workbuddy.cn/login')
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(wrapper.text()).toContain('Alex')
+    await wrapper.get('[data-testid="workbuddy-auto-refresh"]').setValue(true)
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const credentials = createAccountMock.mock.calls[0]?.[0].credentials
+    expect(credentials).toMatchObject({ workbuddy_login_ticket: 'ticket', workbuddy_uid: '123', workbuddy_auto_refresh: true })
+    expect(credentials).not.toHaveProperty('api_key')
+    expect(credentials).not.toHaveProperty('refresh_token')
   })
 
   it('creates a global WorkBuddy account with an access token and tenant identity', async () => {

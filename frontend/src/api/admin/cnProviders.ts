@@ -81,6 +81,25 @@ export interface WorkBuddySnapshot {
 
 export type WorkBuddyAction = 'usage' | 'checkin' | 'refresh'
 
+export interface WorkBuddyLogin {
+  session_id: string
+  auth_url?: string
+  uid?: string
+  nickname?: string
+  enterprise_id?: string
+  can_refresh: boolean
+}
+
+export async function workBuddyLogin(action: 'start' | 'poll' | 'cancel', input: {
+  region?: string
+  account_id?: number
+  proxy_id?: number | null
+  session_id?: string
+}): Promise<WorkBuddyLogin> {
+  const { data } = await apiClient.post<WorkBuddyLogin>('/admin/cn-providers/workbuddy/login/' + action, input)
+  return data
+}
+
 export async function workBuddyAction(id: number, action: WorkBuddyAction): Promise<WorkBuddySnapshot> {
   const { data } = await apiClient.post<WorkBuddySnapshot>(`/admin/cn-providers/accounts/${id}/workbuddy/${action}`)
   return data

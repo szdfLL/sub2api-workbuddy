@@ -520,6 +520,7 @@ func registerCNProviderRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		// payg 账号余额（kimi/deepseek；zhipu 无余额端点）。
 		cn.GET("/accounts/:id/balance", h.Admin.CNProvider.QueryBalance)
 		cn.POST("/accounts/:id/workbuddy/:action", h.Admin.CNProvider.WorkBuddy)
+		cn.POST("/workbuddy/login/:action", h.Admin.CNProvider.WorkBuddyLogin)
 	}
 }
 
