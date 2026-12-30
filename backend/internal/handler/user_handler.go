@@ -16,6 +16,7 @@ import (
 
 // UserHandler handles user-related requests
 type UserHandler struct {
+	workBuddy             *service.CNProviderQuotaService
 	userService           *service.UserService
 	authService           *service.AuthService
 	emailService          *service.EmailService
@@ -41,6 +42,21 @@ func NewUserHandler(
 		affiliateService:      affiliateService,
 		userPlatformQuotaRepo: userPlatformQuotaRepo,
 	}
+}
+
+func (h *UserHandler) MyModelDiscount(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	view, err := h.userService.ModelDiscount(c.Request.Context(), subject.UserID, false)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	response.Success(c, view)
 }
 
 // GetMyPlatformQuotas GET /user/platform-quotas

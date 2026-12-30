@@ -209,7 +209,9 @@ func ProvideHandlers(
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
+	workBuddy *service.CNProviderQuotaService,
 ) *Handlers {
+	userHandler.workBuddy = workBuddy
 	return &Handlers{
 		Auth:             authHandler,
 		User:             userHandler,

@@ -10,6 +10,8 @@
 
 支持国内版和国际版网页授权登录、个人账号自动签到、可选令牌续期、积分查询与耗尽停调。下游按 sub2api 定价计费，不等同于上游积分。**[WorkBuddy 配置与使用指南](docs/WORKBUDDY_CN.md)**
 
+管理员可为每位用户配置[模型时段优惠](docs/USER_MODEL_DISCOUNTS_CN.md)，用户可在个人设置查看自己的优惠规则。
+
 [![Go](https://img.shields.io/badge/Go-1.27.0-00ADD8.svg)](https://golang.org/)
 [![Vue](https://img.shields.io/badge/Vue-3.4+-4FC08D.svg)](https://vuejs.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791.svg)](https://www.postgresql.org/)

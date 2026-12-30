@@ -32,6 +32,8 @@
         </div>
       </div>
 
+      <ModelDiscountCard v-if="user" :key="'discount-' + user.id" />
+      <WorkBuddyContributionCard v-if="user" :key="user.id" />
       <ProfilePasswordForm />
 
       <ProfileBalanceNotifyCard
@@ -57,6 +59,8 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import ProfileBalanceNotifyCard from '@/components/user/profile/ProfileBalanceNotifyCard.vue'
 import ProfileInfoCard from '@/components/user/profile/ProfileInfoCard.vue'
 import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm.vue'
+import WorkBuddyContributionCard from '@/components/user/profile/WorkBuddyContributionCard.vue'
+import ModelDiscountCard from '@/components/user/profile/ModelDiscountCard.vue'
 import ProfileTotpCard from '@/components/user/profile/ProfileTotpCard.vue'
 import ProfilePasskeyCard from '@/components/user/profile/ProfilePasskeyCard.vue'
 import { isWeChatWebOAuthEnabled } from '@/api/auth'

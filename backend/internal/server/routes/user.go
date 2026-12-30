@@ -29,6 +29,10 @@ func RegisterUserRoutes(
 		user := authenticated.Group("/user")
 		{
 			user.GET("/profile", h.User.GetProfile)
+			user.GET("/model-discount", h.User.MyModelDiscount)
+			user.GET("/workbuddy/contributions", h.User.WorkBuddyPoints)
+			user.POST("/workbuddy/login/:action", panelRateLimiter.Heavy(), h.User.WorkBuddyContributionLogin)
+			user.POST("/workbuddy/contributions", panelRateLimiter.Heavy(), h.User.ContributeWorkBuddy)
 			if h.MCPOAuth != nil {
 				user.GET("/mcp/config", h.MCPOAuth.ConnectionConfig)
 				user.GET("/mcp/grants", h.MCPOAuth.ListGrants)

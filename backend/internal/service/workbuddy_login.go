@@ -42,6 +42,7 @@ type WorkBuddyLoginResult struct {
 
 // Only the server-side Redis entry contains the provider state and token pair.
 type wbLoginSession struct {
+	Contribution                                  bool
 	Input                                         WorkBuddyLoginInput
 	Deadline                                      time.Time
 	State, Access, Refresh, UID, Enterprise, Name string
@@ -130,6 +131,10 @@ func (s *CNProviderQuotaService) wbLoginClient(ctx context.Context, in WorkBuddy
 }
 
 func (s *CNProviderQuotaService) WorkBuddyLogin(ctx context.Context, owner int64, action string, in WorkBuddyLoginInput) (*WorkBuddyLoginResult, error) {
+	return s.workBuddyLogin(ctx, owner, action, in, false)
+}
+
+func (s *CNProviderQuotaService) workBuddyLogin(ctx context.Context, owner int64, action string, in WorkBuddyLoginInput, contribution bool) (*WorkBuddyLoginResult, error) {
 	if s == nil || owner <= 0 || s.workBuddyLocks == nil || s.httpUpstream == nil {
 		return nil, errWBSession
 	}
@@ -154,7 +159,7 @@ func (s *CNProviderQuotaService) WorkBuddyLogin(ctx context.Context, owner int64
 			return nil, errWBSession
 		}
 		in.ID = uuid.NewString()
-		session := &wbLoginSession{Input: in, State: state.String(), Deadline: time.Now().Add(15 * time.Minute)}
+		session := &wbLoginSession{Input: in, State: state.String(), Deadline: time.Now().Add(15 * time.Minute), Contribution: contribution}
 		if err = s.saveWBLogin(ctx, owner, session); err != nil {
 			return nil, err
 		}
@@ -162,6 +167,9 @@ func (s *CNProviderQuotaService) WorkBuddyLogin(ctx context.Context, owner int64
 	}
 	out := &WorkBuddyLoginResult{ID: in.ID}
 	err := s.wbLoginSession(ctx, owner, in.ID, func(session *wbLoginSession) error {
+		if session.Contribution != contribution {
+			return errWBSession
+		}
 		if action == "cancel" {
 			return s.workBuddyLocks.DeleteAccessToken(ctx, wbLoginKey(owner, in.ID))
 		}
@@ -227,7 +235,7 @@ func (s *CNProviderQuotaService) WorkBuddyLogin(ctx context.Context, owner int64
 
 func (s *CNProviderQuotaService) BindWorkBuddyLogin(ctx context.Context, owner, accountID int64, id string, credentials map[string]any) error {
 	return s.wbLoginSession(ctx, owner, id, func(session *wbLoginSession) error {
-		if session.UID == "" || session.Input.AccountID != accountID || session.Input.Region != credentials["account_mode"] {
+		if session.Contribution || session.UID == "" || session.Input.AccountID != accountID || session.Input.Region != credentials["account_mode"] {
 			return errWBSession
 		}
 		if err := s.workBuddyLocks.DeleteAccessToken(ctx, wbLoginKey(owner, id)); err != nil {

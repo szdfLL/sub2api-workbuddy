@@ -2,26 +2,26 @@
   <div class="space-y-2">
     <div class="space-y-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-dark-600">
       <div v-if="login" class="text-emerald-600" role="status">
-        {{ t('admin.accounts.workbuddy.authorized') }} · {{ login.nickname || login.uid }}
+        {{ t(contribution ? 'profile.wb.authorized' : 'admin.accounts.workbuddy.authorized') }} · {{ login.nickname || login.uid }}
       </div>
       <template v-else-if="pending">
         <a :href="pending.auth_url" target="_blank" rel="noopener noreferrer"
            class="font-medium text-primary-600 underline" data-testid="wb-open">
           {{ t('admin.accounts.workbuddy.open') }}
         </a>
-        <p class="input-hint" role="status">{{ t('admin.accounts.workbuddy.waiting') }}</p>
+        <p class="input-hint" role="status">{{ t(contribution ? 'profile.wb.waiting' : 'admin.accounts.workbuddy.waiting') }}</p>
       </template>
       <button v-else type="button" class="btn btn-secondary" :disabled="starting"
               data-testid="wb-start" @click="start">
         {{ starting ? '…' : t('admin.accounts.workbuddy.start') }}
       </button>
       <button v-if="pending || login" type="button" class="block text-xs underline" @click="reset">
-        {{ t('admin.accounts.workbuddy.cancel') }}
+        {{ t(contribution ? 'profile.wb.cancel' : 'admin.accounts.workbuddy.cancel') }}
       </button>
       <p v-if="failed" role="alert" class="text-red-600">{{ t('admin.accounts.workbuddy.loginError') }}</p>
     </div>
-    <p v-if="!login" class="input-hint">{{ t('admin.accounts.workbuddy.hint') }}</p>
-    <div class="grid gap-4 sm:grid-cols-2">
+    <p v-if="!login && !contribution" class="input-hint">{{ t('admin.accounts.workbuddy.hint') }}</p>
+    <div v-if="!contribution || login" class="grid gap-4 sm:grid-cols-2">
       <label class="input-label">
         {{ t('admin.accounts.workbuddy.uid') }}
         <input v-model.trim="uid" :readonly="!!login" class="input mt-1" autocomplete="off" data-testid="workbuddy-uid" />
@@ -37,13 +37,15 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { workBuddyLogin, type WorkBuddyLogin } from '@/api/admin/cnProviders'
+import { workBuddyLogin as adminLogin, type WorkBuddyLogin } from '@/api/admin/cnProviders'
+import { contributionLogin } from '@/api/workbuddy'
 
 const { t } = useI18n()
 const uid = defineModel<string>('uid', { required: true })
 const enterprise = defineModel<string>('enterprise', { required: true })
 const login = defineModel<WorkBuddyLogin>('login')
-const props = defineProps<{ region: string; active: boolean; accountId?: number; proxyId?: number | null }>()
+const props = defineProps<{ region: string; active: boolean; accountId?: number; proxyId?: number | null; contribution?: boolean }>()
+const workBuddyLogin = props.contribution ? contributionLogin : adminLogin
 const emit = defineEmits<{ authorized: [] }>()
 const pending = ref<WorkBuddyLogin>()
 const starting = ref(false)

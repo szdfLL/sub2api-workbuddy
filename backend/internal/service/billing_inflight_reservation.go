@@ -761,6 +761,9 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 	}
 	pricingAt := inflightPricingAt(ctx)
 	textRate, imageRate := d.rates(ctx, apiKey, pricingAt)
+	discount := modelDiscountFactor(apiKey, req.Model, "", pricingAt)
+	textRate *= discount
+	imageRate *= discount
 	if textRate <= 0 && imageRate <= 0 {
 		// 免费分组：不计费，也无需预留。
 		return 0, true

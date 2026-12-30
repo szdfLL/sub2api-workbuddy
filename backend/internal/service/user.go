@@ -7,6 +7,7 @@ import (
 )
 
 type User struct {
+	ModelDiscount  *UserModelDiscount `json:"-"`
 	ID             int64
 	Email          string
 	Username       string

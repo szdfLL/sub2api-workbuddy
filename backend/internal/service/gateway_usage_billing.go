@@ -966,6 +966,9 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 	accountRateMultiplier := account.BillingRateMultiplier()
 	usageLog := s.buildRecordUsageLog(ctx, input, result, apiKey, user, account, subscription,
 		requestedModel, multiplier, imageMultiplier, accountRateMultiplier, billingType, cacheTTLOverridden, cost)
+	if !isCacheStorageOnlyResult(result) {
+		applyModelDiscount(apiKey, usageLog, cost, pricingAt)
+	}
 
 	// 计算账号统计定价费用（使用最终上游模型匹配自定义规则）。纯存储费不是一次模型请求，
 	// 账号统计成本回落 total_cost（官方存储价）。
@@ -1135,6 +1138,9 @@ func (s *GatewayService) QuoteUsageCost(ctx context.Context, input *RecordUsageI
 	cost := s.calculateRecordUsageCost(ctx, input.Result, input.APIKey, billingModel, multiplier, imageMultiplier, pricingAt)
 	if cost == nil {
 		return 0
+	}
+	if !isCacheStorageOnlyResult(input.Result) {
+		return cost.ActualCost * modelDiscountFactor(input.APIKey, input.OriginalModel, input.Result.Model, pricingAt)
 	}
 	return cost.ActualCost
 }

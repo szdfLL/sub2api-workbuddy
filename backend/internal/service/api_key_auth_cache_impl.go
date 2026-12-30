@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 29 // v29: group image_price_8k
+const apiKeyAuthSnapshotVersion = 30 // v30: per-user daily model discount
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -296,7 +296,7 @@ func (s *APIKeyService) lookupAPIKeyForAuth(ctx context.Context, key string) (*A
 		return nil, ErrAPIKeyNotFound
 	}
 	if s.authLookupSlots == nil {
-		return s.apiKeyRepo.GetByKeyForAuth(ctx, key)
+		return s.lookupKeyWithDiscount(ctx, key)
 	}
 	s.authLookupTotal.Add(1)
 	select {
@@ -312,7 +312,29 @@ func (s *APIKeyService) lookupAPIKeyForAuth(ctx context.Context, key string) (*A
 		s.authLookupRejected.Add(1)
 		return nil, ErrAPIKeyAuthOverloaded
 	}
-	return s.apiKeyRepo.GetByKeyForAuth(ctx, key)
+	return s.lookupKeyWithDiscount(ctx, key)
+}
+
+// Cache the rule, not its time-dependent result. Never cache a failed lookup at full price.
+func (s *APIKeyService) lookupKeyWithDiscount(ctx context.Context, key string) (*APIKey, error) {
+	k, err := s.apiKeyRepo.GetByKeyForAuth(ctx, key)
+	if err != nil || k == nil || k.User == nil {
+		return k, err
+	}
+	if store, ok := s.userRepo.(userDiscountStore); ok {
+		policy, err := store.GetModelDiscount(ctx, k.User.ID)
+		if err != nil {
+			return nil, fmt.Errorf("load model discount: %w", err)
+		}
+		if policy != nil && policy.Enabled {
+			user := *k.User
+			user.ModelDiscount = policy
+			copyKey := *k
+			copyKey.User = &user
+			return &copyKey, nil
+		}
+	}
+	return k, nil
 }
 
 func (s *APIKeyService) applyAuthCacheEntry(key string, entry *APIKeyAuthCacheEntry) (*APIKey, bool, error) {
@@ -351,6 +373,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 		RateLimit1d: apiKey.RateLimit1d,
 		RateLimit7d: apiKey.RateLimit7d,
 		User: APIKeyAuthUserSnapshot{
+			ModelDiscount:              apiKey.User.ModelDiscount,
 			ID:                         apiKey.User.ID,
 			Status:                     apiKey.User.Status,
 			Role:                       apiKey.User.Role,
@@ -465,6 +488,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 		RateLimit1d: snapshot.RateLimit1d,
 		RateLimit7d: snapshot.RateLimit7d,
 		User: &User{
+			ModelDiscount:               snapshot.User.ModelDiscount,
 			ID:                          snapshot.User.ID,
 			Status:                      snapshot.User.Status,
 			Role:                        snapshot.User.Role,
